@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>圣诞邮件 补发与测试</title>
+<style>
+:root{--bg:#eef2ef;--card:#fff;--ink:#1f2d26;--mute:#66756d;--line:#d5ded8;--green:#2f5d46;--red:#9b2c2c;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#121a16;--card:#1a241f;--ink:#e6ede9;--mute:#93a39a;--line:#2e3b34;--green:#5f9c7c;--red:#e08078;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 'PingFang SC','Microsoft YaHei',sans-serif}
+main{max-width:620px;margin:auto;padding:20px 14px}h1{font:28px 'Songti SC','STSong',serif;color:var(--green);margin:0 0 12px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+h2{font-size:16px;margin:0 0 8px}input:not([type=checkbox]),textarea{width:100%;padding:9px;margin-bottom:8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit}
+button{font:inherit;padding:8px 14px;border-radius:6px;border:1px solid var(--green);background:none;color:var(--green);cursor:pointer}
+button.go{background:var(--red);border-color:var(--red);color:#fff}button:disabled{opacity:.5}
+#list{max-height:320px;overflow:auto;margin-top:8px}label{display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);align-items:center}
+label span{flex:1;overflow-wrap:anywhere}small{color:var(--mute)}.bad{color:var(--red)}#log div{overflow-wrap:anywhere}
+</style></head><body><main>
+<h1>圣诞邮件补发与测试</h1>
+<section>
+<input id="url" placeholder="函数地址：https://xxx.supabase.co/functions/v1/christmas-card">
+<input id="key" type="password" placeholder="管理密钥 ADMIN_KEY">
+<button id="load">读取收件名单</button>
+</section>
+<section><h2>从收件名单选</h2>
+<input id="q" placeholder="搜名字或邮箱">
+<button id="miss">勾选所有还没收到的</button> <button id="none">全部取消</button>
+<div id="list"><small>先读取名单</small></div></section>
+<section><h2>手动输入</h2>
+<textarea id="manual" rows="3" placeholder="每行一个，例如：&#10;吴家乐 abc@qq.com&#10;test@163.com"></textarea></section>
+<section>
+<button id="test">发测试邮件</button> <button id="resend" class="go">正式补发</button>
+<p><small>测试邮件不记录发送状态。补发会记为已发，之后的自动群发会跳过这个人。25 日 8:00–12:00（巴西时间）自动群发时请别补发，以免收到两封。</small></p>
+<div id="log" aria-live="polite"></div></section>
+</main><script>
+const $=id=>document.getElementById(id);
+let people=[],busy=false;const picked=new Set();
+try{$('url').value=localStorage.getItem('fnUrl')||''}catch(e){}
+async function call(data){
+  const r=await fetch($('url').value.trim(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,key:$('key').value})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok||j.error)throw new Error(j.error||'请求失败 '+r.status);
+  return j;
+}
+function say(text,bad){const d=document.createElement('div');d.textContent=text;if(bad)d.className='bad';$('log').prepend(d)}
+function draw(){
+  const q=$('q').value.trim().toLowerCase();$('list').textContent='';
+  for(const p of people){
+    if(!(p.name+p.email).toLowerCase().includes(q))continue;
+    const l=document.createElement('label'),c=document.createElement('input'),s=document.createElement('span'),t=document.createElement('small');
+    c.type='checkbox';c.checked=picked.has(p.email);c.onchange=()=>c.checked?picked.add(p.email):picked.delete(p.email);
+    s.textContent=(p.name||'（无名字）')+'　'+p.email;
+    t.textContent={sent:'已发',failed:'发送失败',none:'未发'}[p.status];if(p.status==='failed')t.className='bad';
+    l.append(c,s,t);$('list').append(l);
+  }
+}
+async function load(){
+  try{
+    const j=await call({admin:'list'});
+    if(!j.people)throw new Error('函数还是旧版，请先部署新的 index.ts');
+    people=j.people;draw();
+    try{localStorage.setItem('fnUrl',$('url').value.trim())}catch(e){}
+    say(`读到 ${people.length} 人，其中 ${people.filter(p=>p.status!=='sent').length} 人还没收到`);
+  }catch(e){say(e.message,true)}
+}
+async function send(mode){
+  if(busy)return;
+  const map=new Map();
+  for(const p of people)if(picked.has(p.email))map.set(p.email,p.name);
+  for(const line of $('manual').value.split('\n')){
+    if(!line.trim())continue;
+    const m=line.match(/[^\s,，;；<>]+@[^\s,，;；<>]+\.[^\s,，;；<>]+/);
+    if(!m){say('这一行没有邮箱，已跳过：'+line,true);continue}
+    const email=m[0].toLowerCase(),name=line.replace(m[0],'').replace(/[,，;；<>]/g,'').trim();
+    map.set(email,name||people.find(p=>p.email===email)?.name||'');
+  }
+  if(!map.size)return say('请先勾选或输入收件人',true);
+  const word=mode==='test'?'测试邮件':'补发邮件';
+  const again=mode==='resend'?people.filter(p=>p.status==='sent'&&map.has(p.email)).length:0;
+  if(!confirm(`给 ${map.size} 人发${word}？`+(again?`\n其中 ${again} 人已经收到过。`:'')))return;
+  busy=true;$('test').disabled=$('resend').disabled=true;
+  let ok=0;
+  for(const [email,name] of map){
+    try{
+      const j=await call({admin:mode,email,name});ok++;
+      say(`${email} 已发（${j.card}）${j.warning||''}`,!!j.warning);
+      const p=people.find(x=>x.email===email);
+      if(p&&mode==='resend'){p.status='sent';picked.delete(email)}
+    }catch(e){say(`${email} 失败：${e.message}`,true)}
+  }
+  say(`${word}完成：成功 ${ok}，失败 ${map.size-ok}`);
+  busy=false;$('test').disabled=$('resend').disabled=false;draw();
+}
+$('load').onclick=load;$('q').oninput=draw;
+$('miss').onclick=()=>{people.forEach(p=>p.status!=='sent'&&picked.add(p.email));draw()};
+$('none').onclick=()=>{picked.clear();draw()};
+$('test').onclick=()=>send('test');$('resend').onclick=()=>send('resend');
+</script></body></html>
