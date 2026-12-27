@@ -3582,3 +3582,40 @@ body:has(#editOverlay.open) .sched-fab { display: none; }
 .pn-more { padding: 6px 0 2px; text-align: center; color: #8A909C; font-size: 12.5px; }
 .pn-empty { padding: 24px 0; text-align: center; color: #8A909C; font-size: 14px; }
 .pn-setme { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 6px; padding: 11px; border: none; border-radius: 12px; background: var(--primary-light); color: var(--primary); font-family: inherit; font-weight: 600; cursor: pointer; }
+
+/* ── 顶部导航栏：标志 + 标题 / 日期 + 按钮组 ──────── */
+.app-topbar .app-topbar-row { align-items: center; justify-content: flex-start; gap: 11px; }
+.app-topbar-logo {
+  width: 42px; height: 42px; flex-shrink: 0; border-radius: 13px; display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(145deg, var(--primary), var(--primary-dark)); color: #fff; font-size: 23px;
+  box-shadow: 0 4px 10px color-mix(in srgb, var(--primary) 30%, transparent);
+}
+.app-topbar .app-topbar-id { flex: 1; min-width: 0; gap: 3px; }
+.app-topbar .app-topbar-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.app-topbar-sub { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-3); white-space: nowrap; }
+.app-topbar .app-topbar-sub .admin-badge, .app-topbar .app-topbar-sub .guest-badge {
+  align-items: center; gap: 3px; margin: 0; padding: 2px 8px !important; border: none; border-radius: 999px;
+  background: var(--primary-light); color: var(--primary); font-size: 11.5px !important; font-weight: 600; line-height: 1.5;
+}
+.app-topbar .app-topbar-icons { gap: 1px; padding: 3px; border-radius: 999px; background: var(--bg-subtle); }
+.app-topbar .app-topbar-icons .songlib-entry-btn,
+.app-topbar .app-topbar-icons .logout-btn,
+.app-topbar .app-topbar-icons .settings-entry-btn {
+  width: 36px; height: 36px; min-width: 0 !important; padding: 0 !important; border: none; border-radius: 50%;
+  background: transparent; box-shadow: none; display: flex; align-items: center; justify-content: center;
+}
+.app-topbar .app-topbar-icons button:not(.admin-menu-item) i { font-size: 19px !important; }
+.app-topbar .app-topbar-icons .songlib-entry-btn:hover,
+.app-topbar .app-topbar-icons .logout-btn:hover,
+.app-topbar .app-topbar-icons .settings-entry-btn:hover { background: #fff; }
+.app-topbar .app-topbar-icons .tb-btn-label { display: none; }
+body.a11y-mode .app-topbar .app-topbar-icons .songlib-entry-btn,
+body.a11y-mode .app-topbar .app-topbar-icons .logout-btn,
+body.a11y-mode .app-topbar .app-topbar-icons .settings-entry-btn { width: 42px; height: 42px; }
+body.a11y-mode .app-topbar .app-topbar-title { font-size: 20px; }
+/* 窄屏 / 大字模式：收起标志，避免挤压标题和身份标签 */
+@media (max-width: 374px) { .app-topbar-logo { display: none; } }
+body.a11y-mode .app-topbar-logo { display: none; }
+.app-topbar .app-topbar-id { overflow: hidden; }
+.app-topbar-logo.has-img { background: #f2f2f0; box-shadow: 0 2px 8px rgba(0,0,0,0.12); overflow: hidden; }
+.app-topbar-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }

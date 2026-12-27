@@ -19,7 +19,7 @@
 <meta property="og:description" id="metaOgDescTag" content="敬拜排班表2.0与诗歌库">
 <meta property="og:image" id="metaOgImageTag" content="https://duijiao.github.io/schedule/1788092041022.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
-<link rel="stylesheet" href="styles.css?v=20261227i">
+<link rel="stylesheet" href="styles.css?v=20261227k">
 </head>
 <body class="app-loading">
 <div class="app-loader" id="appLoader" aria-live="polite" aria-label="页面加载中">
@@ -48,12 +48,16 @@
 <!-- ── Fixed top identity bar ──────────────────────────── -->
 <div class="app-topbar" id="appTopbar">
   <div class="app-topbar-row">
+    <span class="app-topbar-logo" aria-hidden="true"><i class="ti ti-cross"></i></span>
     <div class="app-topbar-id">
       <div class="app-topbar-title">敬拜排班2.0</div>
-      <div class="admin-badge" id="topbarAdminBadge" style="display:none"><i class="ti ti-shield-check"></i>管理员</div>
-      <button class="guest-badge" id="topbarGuestBadge" onclick="openLogin()" title="点击登录管理员账号" aria-label="游客模式，点击登录">
-        <i class="ti ti-user"></i>游客模式 · 点击登录
-      </button>
+      <div class="app-topbar-sub">
+        <span id="topbarDate"></span>
+        <div class="admin-badge" id="topbarAdminBadge" style="display:none"><i class="ti ti-shield-check"></i>管理员</div>
+        <button class="guest-badge" id="topbarGuestBadge" onclick="openLogin()" title="点击登录管理员账号" aria-label="游客模式，点击登录">
+          <i class="ti ti-user"></i>登录
+        </button>
+      </div>
     </div>
     <div class="app-topbar-icons">
       <!-- Song library entry now sits in the primary top bar for quick access -->
@@ -1493,6 +1497,6 @@
 <script src="https://cdn.jsdelivr.net/npm/qrcode@1.4.4/build/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=20261227i"></script>
+<script src="app.js?v=20261227k"></script>
 </body>
 </html>

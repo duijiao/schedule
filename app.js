@@ -21,6 +21,23 @@ let customEventDates = (window.APP_CONFIG.customEventDates && typeof window.APP_
 let churchSite = { logoUrl: '', bannerUrl: '', roleBgImages: {}, headerBgUrl: '', headerTextTone: 'dark' };
 const DEFAULT_HEADER_SLOGAN = '与主同行 每天更近一步';
 
+// 首页标题旁的图标：和「设置 → 教会主页图片 → 头部 Logo」用同一张图；没上传或加载失败时显示默认十字图标
+function applyTopbarLogo() {
+  const box = document.querySelector('.app-topbar-logo');
+  if (!box) return;
+  let url = (churchSite && churchSite.logoUrl) || '';
+  try {
+    if (url) localStorage.setItem('churchTopbarLogo', url);
+    else url = localStorage.getItem('churchTopbarLogo') || '';   // 云端数据还没回来时先用上次的
+  } catch (e) {}
+  if (!/^https?:\/\//i.test(url) || box.dataset.url === url) return;
+  box.dataset.url = url;
+  const img = new Image();
+  img.alt = '';
+  img.onload = () => { if (box.dataset.url === url) { box.replaceChildren(img); box.classList.add('has-img'); } };
+  img.onerror = () => { if (box.dataset.url === url) delete box.dataset.url; };
+  img.src = url;
+}
 function getHeaderBgImage() {
   const url = churchSite && churchSite.headerBgUrl;
   return typeof url === 'string' && /^https?:\/\//i.test(url) ? url : '';
@@ -4173,6 +4190,9 @@ if(todayLabelEl){
   const on=nav.querySelector('.sunday-pill.active');
   if(on) nav.scrollLeft=on.offsetLeft-nav.offsetLeft-(nav.clientWidth-on.offsetWidth)/2;
   const key=toKey(d);
+  const tbDate=document.getElementById('topbarDate');
+  applyTopbarLogo();
+  if(tbDate) tbDate.textContent=`${now.getMonth()+1}月${now.getDate()}日 ${zhWeek[now.getDay()]}`;
   renderMyEntry();
   renderNotice(key);
   renderSermonPassages(key);
@@ -7420,6 +7440,7 @@ async function handleChurchLogoSelect(input) {
     const url = await uploadChurchSiteImage(file, 'logo');
     churchSite.logoUrl = url;
     await syncRemoteField('church_site', churchSite);
+    applyTopbarLogo();
     if (preview) { preview.src = url; preview.style.opacity = '1'; }
     showToast('✅ Logo 已更新');
   } catch (e) {
