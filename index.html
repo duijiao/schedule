@@ -19,7 +19,7 @@
 <meta property="og:description" id="metaOgDescTag" content="敬拜排班表2.0与诗歌库">
 <meta property="og:image" id="metaOgImageTag" content="https://duijiao.github.io/schedule/1788092041022.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
-<link rel="stylesheet" href="styles.css?v=20261226o">
+<link rel="stylesheet" href="styles.css?v=20261227i">
 </head>
 <body class="app-loading">
 <div class="app-loader" id="appLoader" aria-live="polite" aria-label="页面加载中">
@@ -56,10 +56,6 @@
       </button>
     </div>
     <div class="app-topbar-icons">
-      <!-- Search moved up from the header card for quicker access -->
-      <button class="search-entry-btn" id="searchEntryBtn" onclick="openSearchModal()" title="搜索人员排班" aria-label="搜索排班">
-        <i class="ti ti-search"></i><span class="tb-btn-label">搜索</span>
-      </button>
       <!-- Song library entry now sits in the primary top bar for quick access -->
       <button class="songlib-entry-btn" id="songLibEntryBtn" onclick="window.open('https://duijiao.github.io/songlib/','_blank','noopener')" title="诗歌库" aria-label="诗歌库">
         <i class="ti ti-music"></i><span class="tb-btn-label">诗歌库</span>
@@ -99,8 +95,16 @@
 <div class="app-topbar-spacer"></div>
 
 <!-- ── Header ────────────────────────────────────────── -->
-<div class="header-card" id="headerCard">
-  <div class="header-card-bg" id="headerCardBg" aria-hidden="true"></div>
+<div class="header-card hc3" id="headerCard">
+<div class="hcb-bar">
+<button type="button" class="hcb-month" onclick="openMonthPicker()" title="选择月份"><span id="hcbTitle"></span><i class="ti ti-chevron-down"></i></button>
+<button type="button" class="hcb-back" id="hcbBack" onclick="goToday()" hidden>回本周</button>
+<span class="hcb-gap"></span>
+<button type="button" class="hcb-btn hcb-add" id="hcbAdd" onclick="addCustomEventDate()" aria-label="添加特别聚会日期" hidden><i class="ti ti-calendar-plus"></i></button>
+<button type="button" class="hcb-btn" onclick="shiftMonth(-1)" aria-label="上个月"><i class="ti ti-chevron-left"></i></button>
+<button type="button" class="hcb-btn" onclick="shiftMonth(1)" aria-label="下个月"><i class="ti ti-chevron-right"></i></button>
+</div>
+<div class="header-card-bg" id="headerCardBg" aria-hidden="true"></div>
   <div class="date-info-card">
     <div class="header-card-deco" aria-hidden="true"><img src="https://raw.githubusercontent.com/duijiao/schedule/6491a5d0398a45434e4b0cbef066ec70df3dabe9/time.png" alt=""></div>
     <div class="header-slogan" id="hdrSlogan" aria-hidden="true"></div>
@@ -595,6 +599,28 @@
   </div>
 </div>
 
+<div class="month-page" id="personPage" role="dialog" aria-label="个人排班">
+  <div class="mp-inner">
+    <header class="mp-top">
+      <button type="button" class="mp-icon" onclick="closePersonPage()" aria-label="返回"><i class="ti ti-chevron-left"></i></button>
+      <h2>个人排班</h2>
+      <button type="button" class="mp-icon" onclick="exportPersonPage()" aria-label="导出个人排班" title="导出个人排班"><i class="ti ti-share"></i></button>
+    </header>
+    <div class="pn-switch">
+      <div class="pn-chips" id="personChips"></div>
+      <button type="button" class="pn-all" onclick="openPersonPicker()"><i class="ti ti-search"></i>搜索</button>
+    </div>
+    <div class="mp-body" id="personBody"></div>
+  </div>
+  <div class="pn-picker" id="personPicker" onclick="if(event.target===this)closePersonPicker()">
+    <div class="pn-dialog">
+      <div class="pn-head"><b id="pnTitle">选择人名</b><button type="button" onclick="closePersonPicker()" aria-label="关闭"><i class="ti ti-x"></i></button></div>
+      <input id="pnSearch" type="search" placeholder="搜索姓名或拼音" autocomplete="off" oninput="renderPersonPickerList()">
+      <div class="pn-list" id="pnList"></div>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="bookmarksOverlay" onclick="closeBookmarks(event)">
   <div class="bookmarks-panel modal-has-close-btn" onclick="event.stopPropagation()">
     <button class="modal-close-btn" onclick="closeBookmarks()" aria-label="关闭"><i class="ti ti-x"></i></button>
@@ -613,6 +639,24 @@
     <div class="settings-sub">个性化配置，设置自动保存</div>
 
     <div class="settings-panel-scroll">
+
+    <!-- 我的排班入口开关 -->
+    <div class="settings-section">
+      <div class="settings-section-title">我的排班</div>
+      <div class="settings-card" style="padding:12px 16px">
+        <div class="settings-row" style="padding:0">
+          <div class="settings-row-body">
+            <div class="settings-row-label">首页显示「我的排班」</div>
+            <div class="settings-row-desc">关闭后仍可点首页人名查看个人排班</div>
+          </div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="myEntryToggle" onchange="setMyEntryEnabled(this.checked)">
+            <div class="toggle-track"></div>
+            <div class="toggle-thumb"></div>
+          </label>
+        </div>
+      </div>
+    </div>
 
     <!-- 请假申请 -->
     <div class="settings-section">
@@ -1385,6 +1429,7 @@
     <div class="desktop-rail desktop-right-rail" id="desktopRightRail">
       <div id="desktopProfileCard"></div>
     </div>
+    <button type="button" class="my-entry" id="myEntry" onclick="openMySchedule()"></button>
     <div id="noticeSection"></div>
     <div class="top-cards-row" id="topCardsRow">
       <div id="songSection"></div>
@@ -1448,6 +1493,6 @@
 <script src="https://cdn.jsdelivr.net/npm/qrcode@1.4.4/build/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=20261226o"></script>
+<script src="app.js?v=20261227i"></script>
 </body>
 </html>

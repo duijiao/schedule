@@ -1453,6 +1453,197 @@ function updateSchedFab(){
   fab.classList.toggle('show', show);
 }
 function setScheduleFabEnabled(on){ settings.scheduleFab=on; saveSettings(); updateSchedFab(); }
+// ── 个人本月排班页 ───────────────────────────────────
+let ppName='', ppYear=0, ppMonth=0;
+function getPersonDuties(name, year, month){
+  const list=[];
+  getAllScheduleDatesOfMonth(year, month).forEach(date=>{
+    const key=toKey(date), n=getNoticeForKey(key);
+    [['主理',n.leader,'ti-microphone','#C2603C'],['证道',n.sermon,'ti-book','#2F75C0'],['祷告',n.prayer,'ti-pray','#578C2E']]
+      .forEach(([role,who,icon,color])=>{ if(who===name) list.push({date,role,icon,color,leave:false}); });
+    (scheduleData[key]||[]).forEach(s=>{
+      if(!s.persons || !s.persons.includes(name)) return;
+      list.push({date, role:s.role, icon:(roleColors[s.role]||{}).icon||'ti-user', color:MONTH_ROLE_COLORS[s.role]||'#5C6577',
+        leave:Array.isArray(s.leavePersons) && s.leavePersons.includes(name)});
+    });
+  });
+  return list;
+}
+function renderPersonPage(){
+  if(!ppName){ document.getElementById('personBody').innerHTML='<div class="me-empty"><i class="ti ti-user-search"></i>请选择人名</div>'; return; }
+  const today=toKey(new Date());
+  const list=getPersonDuties(ppName, ppYear, ppMonth), valid=list.filter(x=>!x.leave);
+  const done=valid.filter(x=>toKey(x.date)<today).length;
+  const counts={}; valid.forEach(x=>counts[x.role]=(counts[x.role]||0)+1);
+  const summary=Object.entries(counts).map(([r,c])=>`${r} ${c} 次`).join(' · ')||'本月暂无服侍';
+  const month=`${ppYear}年${ppMonth+1}月`;
+  const rows=list.map(x=>{
+    const key=toKey(x.date), isToday=key===today;
+    const state=x.leave ? '<em class="pp-leave">已请假</em>'
+      : isToday ? '<em class="pp-today">今天</em>'
+      : key<today ? '<i class="ti ti-check pp-tick" aria-label="已完成"></i>' : '<em class="pp-next">待服侍</em>';
+    return `<div class="pp-row${isToday?' today':''}">
+      <div class="pp-day"><b>${x.date.getDate()}</b><span>${x.date.getDay()===0?'主日':getDateWeekdayText(x.date)}</span></div>
+      <div class="pp-axis"></div>
+      <div class="pp-box"><i class="ti ${x.icon}" style="color:${x.color};background:${x.color}1A"></i>
+        <div><b>${escapeHtml(x.role)}</b><span>${x.date.getDay()===0?'主日崇拜':'特别聚会'}</span></div>${state}</div>
+    </div>`;
+  }).join('');
+  document.getElementById('personBody').innerHTML=`
+    <div class="pp-card">
+      <div class="pp-who"><span class="pp-avatar">${escapeHtml(ppName.slice(0,1))}</span><div><b>${escapeHtml(ppName)}</b><span>${escapeHtml(summary)}</span></div></div>
+      <div class="pp-month">
+        <button type="button" onclick="shiftPersonMonth(-1)" aria-label="上个月"><i class="ti ti-chevron-left"></i></button>
+        <b>${month}</b>
+        <button type="button" onclick="shiftPersonMonth(1)" aria-label="下个月"><i class="ti ti-chevron-right"></i></button>
+      </div>
+      <div class="pp-bar"><i style="width:${valid.length?Math.round(done/valid.length*100):0}%"></i></div>
+      <div class="pp-count"><span>本月服侍 ${valid.length} 次</span><span>已完成 ${done} 次</span></div>
+    </div>
+    ${rows || '<div class="me-empty"><i class="ti ti-calendar-off"></i>本月暂无服侍</div>'}`;
+}
+function openPersonPage(name){
+  ppName=name; ppYear=selectedSunday.getFullYear(); ppMonth=selectedSunday.getMonth();
+  closePersonPicker();
+  renderPersonPage(); renderPersonChips();
+  const page=document.getElementById('personPage'); page.classList.add('open'); page.scrollTop=0;
+  if(!history.state?.personPage) history.pushState({personPage:true},'');
+}
+function closePersonPage(){
+  document.getElementById('personPage').classList.remove('open');
+  if(history.state?.personPage) history.back();
+}
+function shiftPersonMonth(delta){
+  const d=new Date(ppYear, ppMonth+delta, 1); ppYear=d.getFullYear(); ppMonth=d.getMonth(); renderPersonPage(); renderPersonChips();
+}
+
+// ── 我的排班入口 + 快速切换人名 ─────────────────────────
+const LS_MY_NAME='churchMyScheduleName';
+const PN_DEFAULT_COUNT=6;
+let pickingMyName=false;
+function getMyName(){ try{ return localStorage.getItem(LS_MY_NAME)||''; }catch(e){ return ''; } }
+function setMyName(name){
+  try{ localStorage.setItem(LS_MY_NAME,name); }catch(e){}
+  renderMyEntry(); renderPersonChips();
+  showToast(`已设「${name}」为我的名字`);
+}
+function getMonthPeople(year,month){
+  const names=[];
+  getAllScheduleDatesOfMonth(year,month).forEach(date=>{
+    const key=toKey(date), n=getNoticeForKey(key);
+    (scheduleData[key]||[]).forEach(s=>names.push(...(s.persons||[])));
+    names.push(n.leader,n.sermon,n.prayer);
+  });
+  return uniqPeople(names).filter(n=>n!=='（待上传）');
+}
+function getAllPeople(){
+  return uniqPeople([...getMonthPeople(ppYear,ppMonth), ...ROLES.flatMap(r=>getRolePeople(r))]);
+}
+function renderPersonChips(){
+  const box=document.getElementById('personChips'); if(!box) return;
+  const me=getMyName();
+  const names=uniqPeople([me, ...getMonthPeople(ppYear,ppMonth)]);
+  if(ppName && !names.includes(ppName)) names.splice(me?1:0,0,ppName);
+  box.innerHTML=names.map(n=>`<button type="button" class="pn-chip${n===ppName?' active':''}" data-name="${escapeHtml(n)}">${escapeHtml(n)}${n===me?'<small>我</small>':''}</button>`).join('');
+  box.querySelectorAll('button').forEach(b=>b.onclick=()=>switchPerson(b.dataset.name));
+  // 把当前人名滚到中间
+  const cur=box.querySelector('.active');
+  if(cur) box.scrollLeft=cur.offsetLeft-(box.clientWidth-cur.offsetWidth)/2;
+}
+function switchPerson(name){
+  ppName=name; renderPersonPage(); renderPersonChips();
+  document.getElementById('personPage').scrollTop=0;
+}
+function loadPersonPinyin(){
+  if(window.pinyinPro || document.getElementById('pinyinLib')) return;
+  const s=document.createElement('script');
+  s.id='pinyinLib'; s.src=PINYIN_LIB_URL;
+  s.onload=()=>{ if(document.getElementById('personPicker').classList.contains('open')) renderPersonPickerList(); };
+  s.onerror=()=>s.remove();
+  document.head.appendChild(s);
+}
+function openPersonPicker(forMe=false){
+  pickingMyName=forMe;
+  document.getElementById('pnTitle').textContent=forMe?'选择你的名字':'切换人名';
+  document.getElementById('pnSearch').value='';
+  renderPersonPickerList();
+  document.getElementById('personPicker').classList.add('open');
+  loadPersonPinyin();
+}
+function closePersonPicker(){ document.getElementById('personPicker').classList.remove('open'); }
+function renderPersonPickerList(){
+  const kw=document.getElementById('pnSearch').value.trim().toLowerCase().replace(/\s+/g,'');
+  const list=document.getElementById('pnList'), me=getMyName();
+  // 人名很多：不搜索时只显示本月有服侍的前几个，其余靠搜索
+  const all=getAllPeople();
+  const names=kw
+    ? all.filter(n=>n.toLowerCase().includes(kw) || !!window.pinyinPro?.match(n,kw))
+    : uniqPeople([pickingMyName?'':ppName, ...all]).slice(0,PN_DEFAULT_COUNT);
+  const more=!kw && all.length>names.length
+    ? `<div class="pn-more">没看到？在上面搜索全部 ${all.length} 人</div>` : '';
+  const setBtn=!pickingMyName && ppName && ppName!==me
+    ? `<button type="button" class="pn-setme" id="pnSetMe"><i class="ti ti-user-check"></i>把「${escapeHtml(ppName)}」设为我</button>` : '';
+  list.innerHTML=(names.map(n=>`<button type="button" class="pn-name${n===ppName&&!pickingMyName?' active':''}" data-name="${escapeHtml(n)}">${escapeHtml(n)}</button>`).join('')
+    || '<div class="pn-empty">没有找到这个名字</div>') + more + setBtn;
+  list.querySelectorAll('.pn-name').forEach(b=>b.onclick=()=>{
+    const name=b.dataset.name;
+    if(pickingMyName){ closePersonPicker(); setMyName(name); switchPerson(name); }
+    else { closePersonPicker(); switchPerson(name); }
+  });
+  const sm=document.getElementById('pnSetMe');
+  if(sm) sm.onclick=()=>{ setMyName(ppName); closePersonPicker(); };
+}
+function openMySchedule(){
+  const me=getMyName();
+  if(me){ openPersonPage(me); return; }
+  openPersonPage('');
+  openPersonPicker(true);
+}
+// 首页入口卡片：显示我下一次的服侍
+function setMyEntryEnabled(on){ settings.myEntry=on; saveSettings(); renderMyEntry(); }
+function renderMyEntry(){
+  const box=document.getElementById('myEntry'); if(!box) return;
+  const show=settings.myEntry!==false;
+  box.style.display=show?'':'none';
+  if(!show) return;
+  const me=getMyName();
+  let sub='点这里选择你的名字，查看个人排班';
+  if(me){
+    const today=toKey(new Date()), now=new Date();
+    let next=null;
+    for(let i=0;i<3 && !next;i++){
+      const m=new Date(now.getFullYear(),now.getMonth()+i,1);
+      const list=getPersonDuties(me,m.getFullYear(),m.getMonth()).filter(x=>!x.leave && toKey(x.date)>=today);
+      if(list.length){
+        const key=toKey(list[0].date);
+        next={date:list[0].date, roles:list.filter(x=>toKey(x.date)===key).map(x=>x.role)};
+      }
+    }
+    sub=next
+      ? `下次服侍：${toKey(next.date)===today?'今天':`${next.date.getMonth()+1}月${next.date.getDate()}日`} · ${next.roles.join('、')}`
+      : '近期暂无服侍安排';
+  }
+  box.innerHTML=`<span class="my-entry-av">${me?escapeHtml(me.slice(0,1)):'<i class="ti ti-user"></i>'}</span>
+    <span class="my-entry-text"><b>${me?`${escapeHtml(me)}的排班`:'我的排班'}</b><small>${escapeHtml(sub)}</small></span>
+    <i class="ti ti-chevron-right"></i>`;
+}
+// 右上角分享按钮：把当前人名、当前月份的排班导出成图片
+function exportPersonPage(){
+  if(!ppName){ openPersonPicker(true); return; }
+  doExportPerson(ppName, ppYear, ppMonth);
+  showToast('已导出排班图片');
+}
+window.addEventListener('popstate',()=>{ if(!history.state?.personPage){ closePersonPicker(); document.getElementById('personPage').classList.remove('open'); } });
+// 点首页的人名进入个人页（捕获阶段拦截，避免同时触发整行的编辑）
+document.addEventListener('click',e=>{
+  const el=e.target.closest('.sl-names > :not(.sl-dot), .cvi-chip, .ws-card:not(.pending) b');
+  if(!el) return;
+  const name=(el.querySelector('s') || el.childNodes[0])?.textContent.trim();
+  if(!name) return;
+  e.stopPropagation(); e.preventDefault();
+  openPersonPage(name);
+},true);
+
 // ── Month picker ──────────────────────────────────────
 function openMonthPicker(){ pickerYear=(selectedSunday||new Date()).getFullYear(); renderPickerGrid(); document.getElementById('monthPickerOverlay').classList.add('open'); }
 function closeMonthPicker(e){ document.getElementById('monthPickerOverlay').classList.remove('open'); }
@@ -1476,7 +1667,7 @@ function renderNotice(key){
   const cur=getCurrentWeekSunday();
   const title=cur && toKey(cur)===key ? '本周服侍' : '当周服侍';
   const card=(label,value,icon,tone)=>`
-    <button type="button" class="ws-card ${tone}" onclick="openNoticeDetail('${key}','${dateStr}')">
+    <button type="button" class="ws-card ${tone}${!value||value==='（待上传）'?' pending':''}" onclick="openNoticeDetail('${key}','${dateStr}')">
       <i class="ti ${icon}"></i>
       <b>${escapeHtml(value==='（待上传）'?'待定':(value||'待定'))}</b>
       <span>${label}</span>
@@ -3961,27 +4152,28 @@ if(todayLabelEl){
   if(lbl) lbl.innerHTML=`${month+1}月${d.getDate()}日&nbsp;<span>${getDateNavLabel(d)}</span>`;
   const scheduleLabel=document.getElementById('scheduleSectionLabel');
   if(scheduleLabel) scheduleLabel.textContent=getRelativeWeekSectionTitle(d,'排班');
+  const thisWeek=getCurrentWeekSunday(), thisKey=thisWeek?toKey(thisWeek):'';
+  document.getElementById('hcbTitle').textContent=`${year}年${month+1}月`;
+  document.getElementById('hcbBack').hidden = toKey(d)===thisKey;
+  document.getElementById('hcbAdd').hidden = !isAdmin;
   // 日期导航条：本月所有主日 + 本月所有特别聚会日期，按日期先后排列
   const nav=document.getElementById('sundayNav'); nav.innerHTML='';
   sundays.forEach(s=>{
     const a=s.toDateString()===d.toDateString();
     const isCustom=s.getDay()!==0;
     const p=document.createElement('div');
-    p.className='sunday-pill'+(a?' active':'')+(isCustom?' custom-date':'');
+    const filled=(scheduleData[toKey(s)]||[]).some(x=>x.persons && x.persons.length);
+    p.className='sunday-pill'+(a?' active':'')+(isCustom?' custom-date':'')+(!a&&toKey(s)===thisKey?' this-week':'');
     const delBtn=(isCustom&&isAdmin)?`<button class="s-del-btn" onclick="event.stopPropagation();removeCustomEventDate('${toKey(s)}')" title="删除这个日期"><i class="ti ti-x"></i></button>`:'';
-    p.innerHTML=`<span class="s-num">${s.getDate()}</span><span class="s-label">${getDateNavLabel(s)}</span>${a?'<span class="s-dot"></span>':''}${delBtn}`;
+    p.innerHTML=`<span class="s-num">${s.getDate()}</span><span class="s-label">${getDateNavLabel(s)}</span><span class="hcb-dot ${filled?'ok':'no'}" title="${filled?'已排班':'未排班'}"></span>${delBtn}`;
     p.onclick=()=>{selectedSunday=s;render();};
     nav.appendChild(p);
   });
-  if(isAdmin){
-    const addBtn=document.createElement('button');
-    addBtn.className='sunday-pill-add';
-    addBtn.title='添加特别聚会日期';
-    addBtn.innerHTML='<i class="ti ti-plus"></i>';
-    addBtn.onclick=(e)=>{ e.stopPropagation(); addCustomEventDate(); };
-    nav.appendChild(addBtn);
-  }
+  // 日期多到放不下时，让选中的日期保持可见
+  const on=nav.querySelector('.sunday-pill.active');
+  if(on) nav.scrollLeft=on.offsetLeft-nav.offsetLeft-(nav.clientWidth-on.offsetWidth)/2;
   const key=toKey(d);
+  renderMyEntry();
   renderNotice(key);
   renderSermonPassages(key);
   updateBackToTodayFab();
@@ -4700,20 +4892,16 @@ function doExportCustom(){
   renderExportTable(keys, titleStr, subStr, fname);
 }
 
-function doExportPerson(name){
+function doExportPerson(name, year=selectedSunday.getFullYear(), month=selectedSunday.getMonth()){
   if(!name) return;
-  const d=selectedSunday, year=d.getFullYear(), month=d.getMonth();
-  const prefix=`${year}-${String(month+1).padStart(2,'0')}-`;
-  // collect all shifts for this person in the current month
-  const results=[];
-  Object.entries(scheduleData).forEach(([key,shifts])=>{
-    if(!key.startsWith(prefix)) return;
-    (shifts||[]).forEach(s=>{
-      if(s.persons.some(p=>p.includes(name))){
-        const[,m,dd]=key.split('-');
-        results.push({key,date:`${parseInt(m)}月${parseInt(dd)}日`,role:s.role,shiftName:s.name,persons:s.persons});
-      }
-    });
+  const results=getPersonDuties(name,year,month).map(x=>{
+    const shift=(scheduleData[toKey(x.date)]||[]).find(s=>s.role===x.role);
+    return {
+      date:`${x.date.getMonth()+1}月${x.date.getDate()}日`,
+      role:x.role,
+      shiftName:(x.date.getDay()===0?'主日崇拜':'特别聚会')+(x.leave?'（已请假）':''),
+      persons:shift?shift.persons:[name],
+    };
   });
 
   const dpr=window.devicePixelRatio||1;
@@ -5383,6 +5571,8 @@ function openSettings() {
     if (isAdmin) fillGlobalNoticeSettingsInputs();
   }
   // 新增排班悬浮按钮开关：仅管理员可见，默认开启
+  const myToggle = document.getElementById('myEntryToggle');
+  if (myToggle) myToggle.checked = settings.myEntry !== false;
   const sfSec = document.getElementById('scheduleFabSection');
   if (sfSec) {
     sfSec.style.display = isAdmin ? '' : 'none';
@@ -6481,7 +6671,7 @@ function sendPushNotification(matches, key) {
     inner = document.createElement('div');
     inner.id = 'mainScheduleInner';
     const children = Array.from(main.children);
-    const sectionIds = new Set(['desktopLeftRail','desktopRightRail','noticeSection','topCardsRow','nameReminderBanner']);
+    const sectionIds = new Set(['desktopLeftRail','desktopRightRail','noticeSection','topCardsRow','nameReminderBanner','myEntry']);
     children.forEach(child => {
       if (!sectionIds.has(child.id)) {
         inner.appendChild(child);
@@ -6500,7 +6690,7 @@ function sendPushNotification(matches, key) {
     centerCol.id = 'desktopCenterColumn';
     main.insertBefore(centerCol, document.getElementById('desktopLeftRail').nextSibling);
   }
-  const centerOrder = ['nameReminderBanner', 'topCardsRow', 'mainScheduleInner'];
+  const centerOrder = ['nameReminderBanner', 'myEntry', 'topCardsRow', 'mainScheduleInner'];
   centerOrder.forEach(id => {
     const el = document.getElementById(id);
     if (el) centerCol.appendChild(el);
