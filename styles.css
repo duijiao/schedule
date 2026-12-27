@@ -3451,3 +3451,18 @@ body:has(#editOverlay.open) .sched-fab { display: none; }
 .sl-role { font-size: 17px; }
 .sl-num { font-size: 14px; }
 .sl-names { font-size: 17px; }
+
+/* 首页：本周服侍 */
+.ws-head { margin-bottom: 10px; }
+.ws-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin-bottom: 1rem; }
+.ws-card { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 6px 12px; border: 1px solid #E3F0E9; border-radius: 16px; background: #EEF7F2; font-family: inherit; color: var(--text-1); cursor: pointer; }
+.ws-card i { font-size: 28px; color: #3D8B65; }
+.ws-card b { font-size: 18px; line-height: 1.3; word-break: break-all; }
+.ws-card span { font-size: 14px; color: var(--text-2); }
+.ws-card.leader { background: #FDF4F0; border-color: #F6E2D9; }
+.ws-card.leader i { color: #C2603C; }
+.ws-card.sermon { background: #F0F6FD; border-color: #DBE9F8; }
+.ws-card.sermon i { color: #2F75C0; }
+.ws-card.prayer { background: #F3F8ED; border-color: #E1EDD3; }
+.ws-card.prayer i { color: #578C2E; }
+.ws-card span { color: #3A404C; }
