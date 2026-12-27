@@ -33,6 +33,16 @@ function getHeaderSlogan() {
   return typeof t === 'string' ? t.trim() : DEFAULT_HEADER_SLOGAN;
 }
 // 把日期卡片的背景图、文字色调、标语应用到页面（render() 每次都会调用，重复调用是安全的）
+// 排班编辑页顶部卡片：与首页日期卡片使用同一张背景图和文字色调
+function applyWeekBannerStyle() {
+  const banner = document.getElementById('weekBanner');
+  if (!banner) return;
+  const url = getHeaderBgImage();
+  const bg = document.getElementById('weekBannerBg');
+  bg.style.backgroundImage = url ? cssUrl(url) : '';
+  banner.classList.toggle('has-bg', !!url);
+  banner.classList.toggle('tone-light', !!url && getHeaderTextTone() === 'light');
+}
 function applyHeaderCardStyle() {
   const card = document.getElementById('headerCard');
   if (!card) return;
@@ -47,6 +57,7 @@ function applyHeaderCardStyle() {
     slogan.innerHTML = lines.map(l => `<span>${escapeHtml(l)}</span>`).join('');
     slogan.style.display = lines.length ? '' : 'none';
   }
+  applyWeekBannerStyle();
 }
 
 // 取某个排班分类的自定义背景图 URL（没设置返回空字符串）
@@ -4182,41 +4193,230 @@ function removePersonByCode(roleCode,nameCode){
   removePerson(decodeInlineValue(roleCode), decodeInlineValue(nameCode));
 }
 
-function openAddDrawer(){ if(!isAdmin)return; editMode='add'; editKey=toKey(selectedSunday); editRole=null; editSelections={}; customPeople={};
-  const ex=scheduleData[editKey]||[];
-  ROLES.forEach(r=>{ const f=ex.find(s=>s.role===r); editSelections[r]=new Set(f?f.persons:[]); customPeople[r]=[]; });
-  renderEditDrawer(); document.getElementById('editOverlay').classList.add('open'); }
-function openEditDrawer(role,key){ if(!isAdmin)return; editMode='edit'; editKey=key; editRole=role; editSelections={}; customPeople={};
-  const f=(scheduleData[key]||[]).find(s=>s.role===role);
-  editSelections[role]=new Set(f?f.persons:[]); customPeople[role]=[];
-  renderEditDrawer(); document.getElementById('editOverlay').classList.add('open'); }
-function closeEdit(e){ if(!e||e.target===document.getElementById('editOverlay')) document.getElementById('editOverlay').classList.remove('open'); }
+// ── 排班编辑页（全屏） ─────────────────────────────────
+let weekEditor={ tab:'all', keyword:'', roleFilter:'', manage:false, snapshot:'', pickerYear:0, pickerMonth:0 };
+const PINYIN_LIB_URL='https://cdn.jsdelivr.net/npm/pinyin-pro@3.29.5/dist/index.js';
+
+function weekEditorDate(key=editKey){ return new Date(key+'T00:00:00'); }
+function weekEditorRoles(){ return editMode==='edit'?[editRole]:ROLES; }
+function loadEditSelections(){
+  editSelections={}; customPeople={};
+  const rows=scheduleData[editKey]||[];
+  weekEditorRoles().forEach(r=>{ const f=rows.find(s=>s.role===r); editSelections[r]=new Set(f?f.persons:[]); customPeople[r]=[]; });
+  weekEditor.snapshot=serializeEditSelections();
+}
+function serializeEditSelections(){
+  return JSON.stringify(weekEditorRoles().map(r=>[...(editSelections[r]||[])].sort()));
+}
+function isWeekEditorDirty(){ return serializeEditSelections()!==weekEditor.snapshot; }
+function showWeekEditor(mode,key,role){
+  editMode=mode; editKey=key; editRole=role;
+  Object.assign(weekEditor,{tab:'all',keyword:'',roleFilter:'',manage:false});
+  loadEditSelections();
+  document.getElementById('weekSearch').value='';
+  closeWeekPanels();
+  renderEditDrawer();
+  document.getElementById('editOverlay').classList.add('open');
+  if(!history.state?.weekEditor) history.pushState({weekEditor:true},'');
+  document.getElementById('weekEditorBody').scrollTop=0;
+  loadPinyinLib();
+}
+function openAddDrawer(){ if(!isAdmin)return; showWeekEditor('add',toKey(selectedSunday),null); }
+function openEditDrawer(role,key){ if(!isAdmin)return; showWeekEditor('edit',key,role); }
+function closeEdit(){
+  closeWeekPanels();
+  document.getElementById('editOverlay').classList.remove('open');
+  if(history.state?.weekEditor) history.back(); // 去掉打开编辑页时加入的历史记录
+}
+// 手机返回键 / 侧滑返回：先关弹窗，再从编辑页退回上一级页面，不直接离开网站
+window.addEventListener('popstate',()=>{
+  if(!document.getElementById('editOverlay').classList.contains('open')) return;
+  const stay=()=>history.pushState({weekEditor:true},'');
+  if(document.getElementById('weekPanel').classList.contains('open')){ closeWeekPanels(); stay(); return; }
+  if(isWeekEditorDirty() && !confirm('排班有改动还没保存，确定要离开吗？')){ stay(); return; }
+  closeEdit();
+});
+function cancelWeekEditor(){
+  if(isWeekEditorDirty() && !confirm('排班有改动还没保存，确定要离开吗？')) return;
+  closeEdit();
+}
+function loadPinyinLib(){
+  if(window.pinyinPro || document.getElementById('pinyinLib')) return;
+  const s=document.createElement('script');
+  s.id='pinyinLib'; s.src=PINYIN_LIB_URL;
+  s.onload=()=>{ if(weekEditor.keyword) renderEditDrawer(); };
+  s.onerror=()=>s.remove(); // 加载失败时仍可按姓名搜索，下次打开再试
+  document.head.appendChild(s);
+}
+function matchPersonKeyword(name){
+  const kw=weekEditor.keyword.trim().toLowerCase().replace(/\s+/g,'');
+  if(!kw) return true;
+  if(name.toLowerCase().includes(kw)) return true;
+  return !!(window.pinyinPro && window.pinyinPro.match(name,kw));
+}
 
 function renderEditDrawer(){
-  const d=selectedSunday, roles=editMode==='edit'?[editRole]:ROLES;
-  document.getElementById('editDrawerTitle').textContent=editMode==='edit'?`修改「${editRole}」安排`:'新增排班';
-  document.getElementById('editDrawerSub').textContent=`${d.getMonth()+1}月${d.getDate()}日（${getDateNavLabel(d)}）`;
-  const c=document.getElementById('editRoleSections'); c.innerHTML='';
+  applyWeekBannerStyle();
+  const d=weekEditorDate(), roles=weekEditorRoles();
+  const hasSaved=!!scheduleData[editKey]?.length;
+  const zhDay=['日','一','二','三','四','五','六'][d.getDay()];
+  document.getElementById('editDrawerTitle').textContent=editMode==='edit'?`修改「${editRole}」安排`:(hasSaved?'编辑排班':'新增排班');
+  document.getElementById('weekEditorDateText').textContent=`${d.getMonth()+1}月${d.getDate()}日（${d.getDay()===0?'主日':getDateNavLabel(d)}）`;
+  document.getElementById('editDrawerSub').textContent=`星期${zhDay} · ${d.getFullYear()}年`;
+
+  const allNames=new Set(), selectedNames=new Set();
   roles.forEach(role=>{
+    getRolePeople(role, customPeople[role]||[]).forEach(n=>allNames.add(n));
+    (editSelections[role]||[]).forEach(n=>selectedNames.add(n));
+  });
+  selectedNames.forEach(n=>allNames.add(n));
+  document.getElementById('weekAllCount').textContent=allNames.size;
+  document.getElementById('weekSelectedCount').textContent=selectedNames.size;
+  document.querySelectorAll('#editOverlay .we-tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===weekEditor.tab));
+  document.getElementById('weekFilterText').textContent=weekEditor.manage?'管理中':(weekEditor.roleFilter||'筛选');
+  document.getElementById('weekFilterBtn').classList.toggle('active',weekEditor.manage||!!weekEditor.roleFilter);
+  document.getElementById('weekFilterBtn').style.display='';
+
+  const body=document.getElementById('weekEditorBody'), scrollTop=body.scrollTop;
+  const c=document.getElementById('editRoleSections'); c.innerHTML='';
+  const onlySelected=weekEditor.tab==='selected', searching=!!weekEditor.keyword.trim();
+  roles.forEach(role=>{
+    if(weekEditor.roleFilter && weekEditor.roleFilter!==role && editMode!=='edit') return;
     const col=roleColors[role]||{badgeBg:'#888',badgeText:'#fff',icon:'ti-user'};
     const sel=editSelections[role]||new Set();
-    const custom=customPeople[role]||[];
-    const all=getRolePeople(role, custom);
+    const all=uniqPeople([...getRolePeople(role, customPeople[role]||[]), ...sel]);
+    const shown=all.filter(p=>(!onlySelected||sel.has(p)) && matchPersonKeyword(p));
+    if((onlySelected||searching) && !shown.length) return;
+    const allOn=shown.length>0 && shown.every(p=>sel.has(p));
     const sec=document.createElement('div'); sec.className='role-section';
-    const chips=all.map(p=>{
-      const roleCode=encodeURIComponent(role), nameCode=encodeURIComponent(p);
-      return `<button class="person-chip ${sel.has(p)?'selected':''} custom-chip" onclick="togglePersonByCode('${roleCode}','${nameCode}')">
-        <i class="ti ti-check chip-check"></i>${escapeHtml(p)}<span class="chip-remove" onclick="event.stopPropagation();removePersonByCode('${roleCode}','${nameCode}')">×</span></button>`;
-    }).join('');
+    sec.dataset.role=role;
+    sec.style.setProperty('--role-color',col.badgeBg);
+    const chips=shown.map(p=>`<div class="we-chip-wrap">
+        <button type="button" class="person-chip ${sel.has(p)?'selected':''}" data-name="${escapeHtml(p)}" aria-pressed="${sel.has(p)}">
+          <i class="ti ti-check chip-check"></i><span class="we-chip-name">${escapeHtml(p)}</span></button>
+        ${weekEditor.manage?`<button type="button" class="we-chip-del" data-del="${escapeHtml(p)}" aria-label="删除 ${escapeHtml(p)}">×</button>`:''}
+      </div>`).join('');
+    const addBtn=onlySelected?'':`<button type="button" class="we-add-chip" data-add><i class="ti ti-plus"></i>增加</button>`;
     sec.innerHTML=`
-      <div class="role-section-head"><div class="role-section-badge" style="background:${col.badgeBg}"><i class="ti ${col.icon}" style="color:${col.badgeText}"></i><span style="color:${col.badgeText}">${role}</span></div></div>
-      <div class="people-grid" id="grid-${role}">${chips}</div>
-      <div class="add-person-row">
-        <input class="add-person-input" id="inp-${role}" placeholder="手动输入人名" onkeydown="if(event.key==='Enter')addCustomPerson('${role}')">
-        <button class="add-person-btn" onclick="addCustomPerson('${role}')">添加</button>
-      </div>`;
+      <div class="role-section-head">
+        <div class="role-section-badge"><i class="ti ${col.icon}"></i><span>${role}</span></div>
+        <div class="we-count">${sel.size} / ${all.length} 人已选</div>
+        <button type="button" class="we-select-all ${allOn?'all-on':''}" data-all ${shown.length?'':'disabled'}>${allOn?'取消全选':'全选'}</button>
+      </div>
+      <div class="people-grid">${chips}${addBtn}</div>`;
     c.appendChild(sec);
   });
+  if(!c.children.length){
+    c.innerHTML=`<div class="we-empty">${searching?'没有找到匹配的人员':'还没有选择任何人员'}</div>`;
+  }
+  body.scrollTop=scrollTop;
+}
+
+function onWeekRolesClick(e){
+  const btn=e.target.closest('button'); if(!btn) return;
+  const role=btn.closest('.role-section')?.dataset.role; if(!role) return;
+  if(btn.dataset.name!==undefined) togglePerson(role,btn.dataset.name);
+  else if(btn.dataset.del!==undefined) removePerson(role,btn.dataset.del);
+  else if(btn.hasAttribute('data-add')) openAddPersonDialog(role);
+  else if(btn.hasAttribute('data-all')) toggleSelectAll(role);
+}
+function setWeekTab(tab){ weekEditor.tab=tab; renderEditDrawer(); }
+function onWeekSearch(value){ weekEditor.keyword=value; renderEditDrawer(); }
+function toggleSelectAll(role){
+  const sel=editSelections[role]||(editSelections[role]=new Set());
+  const names=[...document.querySelectorAll(`#editRoleSections .role-section[data-role="${role}"] [data-name]`)].map(b=>b.dataset.name);
+  if(!names.length) return;
+  if(names.every(n=>sel.has(n))) names.forEach(n=>sel.delete(n));
+  else {
+    const conflicts=names.filter(n=>!sel.has(n) && findPersonConflictRole(role,n));
+    names.forEach(n=>sel.add(n));
+    if(conflicts.length) showToast(`⚠️ ${conflicts.length} 人本周已在其他岗位，请确认`, 3500);
+  }
+  renderEditDrawer();
+}
+
+// 弹出面板：增加人名 / 筛选 / 选日期
+function openWeekPanel(html){
+  const p=document.getElementById('weekPanel');
+  p.innerHTML=`<div class="we-dialog" role="dialog" aria-modal="true">${html}</div>`;
+  p.classList.add('open');
+}
+function closeWeekPanels(){
+  const p=document.getElementById('weekPanel');
+  p.classList.remove('open'); p.innerHTML='';
+}
+function openAddPersonDialog(role){
+  openWeekPanel(`
+    <div class="we-dialog-title">增加「${role}」人员</div>
+    <input class="we-dialog-input" id="inp-${role}" placeholder="请输入人名" maxlength="20" autocomplete="off"
+      onkeydown="if(event.key==='Enter'&&!event.isComposing)addCustomPerson('${role}')">
+    <div class="we-dialog-actions">
+      <button type="button" class="btn-cancel" onclick="closeWeekPanels()">取消</button>
+      <button type="button" class="btn-save" onclick="addCustomPerson('${role}')">添加</button>
+    </div>`);
+  document.getElementById(`inp-${role}`).focus();
+}
+function openWeekFilter(){
+  const item=(label,active,action)=>`<button type="button" class="we-option ${active?'active':''}" onclick="${action}">${label}</button>`;
+  const roles=editMode==='edit'?'':
+    item('全部岗位',!weekEditor.roleFilter,"setWeekRoleFilter('')")+
+    ROLES.map(r=>item(r,weekEditor.roleFilter===r,`setWeekRoleFilter('${r}')`)).join('');
+  openWeekPanel(`
+    <div class="we-dialog-title">筛选</div>
+    <div class="we-options">${roles}</div>
+    ${item(weekEditor.manage?'完成名单管理':'管理名单（删除人员）',weekEditor.manage,'toggleWeekManage()')}
+    <div class="we-dialog-actions"><button type="button" class="btn-cancel" onclick="closeWeekPanels()">关闭</button></div>`);
+}
+function setWeekRoleFilter(role){ weekEditor.roleFilter=role; closeWeekPanels(); renderEditDrawer(); document.getElementById('weekEditorBody').scrollTop=0; }
+function toggleWeekManage(){ weekEditor.manage=!weekEditor.manage; weekEditor.tab='all'; closeWeekPanels(); renderEditDrawer(); }
+function openWeekDatePicker(){
+  const d=weekEditorDate();
+  weekEditor.pickerYear=d.getFullYear(); weekEditor.pickerMonth=d.getMonth();
+  renderWeekDatePicker();
+}
+function shiftWeekPickerMonth(step){
+  const n=new Date(weekEditor.pickerYear,weekEditor.pickerMonth+step,1);
+  weekEditor.pickerYear=n.getFullYear(); weekEditor.pickerMonth=n.getMonth();
+  renderWeekDatePicker();
+}
+function renderWeekDatePicker(){
+  const {pickerYear:y,pickerMonth:m}=weekEditor;
+  const dates=getAllScheduleDatesOfMonth(y,m).map(d=>{
+    const k=toKey(d);
+    return `<button type="button" class="we-option ${k===editKey?'active':''}" onclick="switchWeekEditorDate('${k}')">${d.getMonth()+1}月${d.getDate()}日 ${getDateNavLabel(d)}${scheduleData[k]?.length?' ·已排':''}</button>`;
+  }).join('');
+  openWeekPanel(`
+    <div class="we-month-row">
+      <button type="button" onclick="shiftWeekPickerMonth(-1)" aria-label="上个月"><i class="ti ti-chevron-left"></i></button>
+      <span>${y}年${m+1}月</span>
+      <button type="button" onclick="shiftWeekPickerMonth(1)" aria-label="下个月"><i class="ti ti-chevron-right"></i></button>
+    </div>
+    <div class="we-options">${dates}</div>
+    <div class="we-dialog-actions"><button type="button" class="btn-cancel" onclick="closeWeekPanels()">关闭</button></div>`);
+}
+function switchWeekEditorDate(key){
+  if(key!==editKey){
+    if(isWeekEditorDirty() && !confirm('当前日期的改动还没保存，确定切换日期吗？')) return;
+    editKey=key; loadEditSelections();
+  }
+  closeWeekPanels(); renderEditDrawer();
+}
+function copyLastWeek(){
+  // 上周 = 当前日期之前最近的一个主日（主日排班即往前 7 天）
+  const d=weekEditorDate();
+  d.setDate(d.getDate()-(d.getDay()||7));
+  const rows=scheduleData[toKey(d)]||[];
+  const removed=ensureRemovedPeople();
+  const source=weekEditorRoles().map(role=>{
+    const row=rows.find(s=>s.role===role);
+    return [role, row?row.persons.filter(n=>!removed[role].includes(n)):[]];
+  }).filter(([,persons])=>persons.length);
+  const label=`${d.getMonth()+1}月${d.getDate()}日`;
+  if(!source.length){ showToast(`上周（${label}）没有可复制的排班`); return; }
+  if(source.some(([role])=>editSelections[role]?.size) && !confirm(`用 ${label} 的排班覆盖当前已选人员？`)) return;
+  source.forEach(([role,persons])=>{ editSelections[role]=new Set(persons); });
+  renderEditDrawer();
+  showToast(`已复制 ${label} 的排班，点「保存」生效`);
 }
 function findPersonConflictRole(role,name){
   if(role==='教歌') return null;
@@ -4244,9 +4444,7 @@ function togglePerson(role,name){
     const conflictRole=findPersonConflictRole(role,name);
     if(conflictRole) showToast(`⚠️ ${name} 本周已在「${conflictRole}」岗位，请确认是否重复安排`, 3500);
   }
-  document.querySelectorAll(`#grid-${role} .person-chip`).forEach(btn=>{
-    const n=btn.textContent.replace('×','').trim(); btn.classList.toggle('selected',sel.has(n));
-  });
+  renderEditDrawer();
 }
 function addCustomPerson(role){
   const inp=document.getElementById(`inp-${role}`);
@@ -4256,10 +4454,13 @@ function addCustomPerson(role){
   addRolePeopleToLibrary(role, name);
   if(!customPeople[role].includes(name)) customPeople[role].push(name);
   if(!editSelections[role]) editSelections[role]=new Set();
-  editSelections[role].add(name); inp.value=''; renderEditDrawer();
+  editSelections[role].add(name);
+  const conflictRole=findPersonConflictRole(role,name);
+  if(conflictRole) showToast(`⚠️ ${name} 本周已在「${conflictRole}」岗位，请确认是否重复安排`, 3500);
+  closeWeekPanels(); renderEditDrawer();
 }
 function removePerson(role,name){
-  if(!confirm(`确定要从「${role}」名单中删除「${name}」吗？\n\n删除后该人员将不再出现在排班选择列表中。`)) return;
+  if(!confirm(`确定要从「${role}」名单中删除「${name}」吗？\n\n删除后该人员将不再出现在排班选择列表中。`)) return false;
   const idx=(customPeople[role]||[]).indexOf(name);
   if(idx>-1) customPeople[role].splice(idx,1);
   removeRolePersonFromLibrary(role, name);
@@ -4280,6 +4481,7 @@ function saveEdit(){
   });
   scheduleData[key].sort((a,b)=>ROLES.indexOf(a.role)-ROLES.indexOf(b.role));
   if(!scheduleData[key].length) delete scheduleData[key];
+  if(!document.getElementById('monthlyEditorOverlay').classList.contains('open')) selectedSunday=weekEditorDate(key);
   closeEdit(); render();
 }
 
@@ -4820,40 +5022,12 @@ function meToggleBlock(key){
 }
 
 function meEditRole(role, key){
-  if(!isAdmin) return;
-  // Store month/year so we can re-render after saving
-  const origSave = saveEdit;
   openEditDrawer(role, key);
-  // Hook into save to re-render monthly editor after
-  const overlay = document.getElementById('editOverlay');
-  const onSave = () => {
-    overlay.removeEventListener('transitionend', onSave);
-    if(document.getElementById('monthlyEditorOverlay').classList.contains('open'))
-      renderMonthlyEditor();
-  };
-  overlay.addEventListener('transitionend', onSave, {once: true});
 }
 
 function meOpenAddForDate(key){
   if(!isAdmin) return;
-  // Temporarily switch selectedSunday to this date so openAddDrawer uses it
-  const parts = key.split('-');
-  const prevSunday = selectedSunday;
-  selectedSunday = new Date(+parts[0], +parts[1]-1, +parts[2]);
-  editMode = 'add'; editKey = key; editRole = null; editSelections = {}; customPeople = {};
-  const ex = scheduleData[editKey] || [];
-  ROLES.forEach(r => { const f = ex.find(s => s.role === r); editSelections[r] = new Set(f ? f.persons : []); customPeople[r] = []; });
-  renderEditDrawer();
-  document.getElementById('editOverlay').classList.add('open');
-  // After closing editOverlay, restore & re-render
-  const overlay = document.getElementById('editOverlay');
-  const onClose = () => {
-    overlay.removeEventListener('transitionend', onClose);
-    selectedSunday = prevSunday;
-    if(document.getElementById('monthlyEditorOverlay').classList.contains('open'))
-      renderMonthlyEditor();
-  };
-  overlay.addEventListener('transitionend', onClose, {once: true});
+  showWeekEditor('add', key, null);
 }
 
 function meCopyFromLastMonth(){
@@ -7489,7 +7663,7 @@ addCustomPerson = async function(role) {
 
 const _localRemovePerson = removePerson;
 removePerson = async function(role, name) {
-  _localRemovePerson(role, name);
+  if (_localRemovePerson(role, name) === false) return;
   if (!initSupabaseClient()) return;
   try {
     await syncRemoteField('rotation_config', rotationConfig);

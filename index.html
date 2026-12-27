@@ -20,7 +20,7 @@
 <meta property="og:image" id="metaOgImageTag" content="https://duijiao.github.io/schedule/1788092041022.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
 <link rel="stylesheet" href="service-match.css">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=20261226c">
 </head>
 <body class="app-loading">
 <div class="app-loader" id="appLoader" aria-live="polite" aria-label="页面加载中">
@@ -195,16 +195,38 @@
   </div>
 </div>
 
-<div class="modal-overlay" id="editOverlay" onclick="closeEdit(event)">
-  <div class="edit-drawer" onclick="event.stopPropagation()">
-    <div class="picker-handle"></div>
-    <div class="drawer-title" id="editDrawerTitle"></div>
-    <div class="drawer-sub" id="editDrawerSub"></div>
-    <div id="editRoleSections"></div>
-    <div class="drawer-actions">
-      <button class="btn-cancel" onclick="closeEdit()">取消</button>
-      <button class="btn-save" onclick="saveEdit()">保存</button>
+<div class="modal-overlay" id="editOverlay">
+  <div class="we-page">
+    <header class="we-header">
+      <button type="button" class="we-icon-btn" onclick="cancelWeekEditor()" aria-label="返回"><i class="ti ti-chevron-left"></i></button>
+      <h2 id="editDrawerTitle">新增排班</h2>
+      <button type="button" class="we-icon-btn" onclick="openWeekDatePicker()" aria-label="选择日期"><i class="ti ti-calendar-month"></i></button>
+    </header>
+    <div class="we-body" id="weekEditorBody">
+      <div class="we-banner" id="weekBanner">
+        <div class="we-banner-bg" id="weekBannerBg" aria-hidden="true"></div>
+        <i class="ti ti-calendar-event we-banner-icon"></i>
+        <div>
+          <div class="we-banner-date" id="weekEditorDateText"></div>
+          <div class="we-banner-sub" id="editDrawerSub"></div>
+        </div>
+      </div>
+      <div class="we-tabs">
+        <button type="button" class="we-tab" data-tab="all" onclick="setWeekTab('all')"><i class="ti ti-users"></i><span>全部人员 (<span id="weekAllCount">0</span>)</span></button>
+        <button type="button" class="we-tab" data-tab="selected" onclick="setWeekTab('selected')"><i class="ti ti-check"></i><span>已选人员 (<span id="weekSelectedCount">0</span>)</span></button>
+      </div>
+      <div class="we-search-row">
+        <label class="we-search"><i class="ti ti-search"></i><input id="weekSearch" type="search" placeholder="搜索姓名或拼音" autocomplete="off" oninput="onWeekSearch(this.value)"></label>
+        <button type="button" class="we-filter" id="weekFilterBtn" onclick="openWeekFilter()"><i class="ti ti-filter"></i><span id="weekFilterText">筛选</span><i class="ti ti-chevron-down"></i></button>
+      </div>
+      <div id="editRoleSections" onclick="onWeekRolesClick(event)"></div>
     </div>
+    <footer class="we-footer">
+      <button type="button" class="we-copy" onclick="copyLastWeek()"><i class="ti ti-copy"></i>复制上周</button>
+      <button type="button" class="btn-cancel" onclick="cancelWeekEditor()">取消</button>
+      <button type="button" class="btn-save" onclick="saveEdit()">保存</button>
+    </footer>
+    <div class="we-panel" id="weekPanel" onclick="if(event.target===this)closeWeekPanels()"></div>
   </div>
 </div>
 
@@ -1448,7 +1470,7 @@
 <script src="https://cdn.jsdelivr.net/npm/qrcode@1.4.4/build/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script src="config.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=20261226c"></script>
 <script src="service-match-data.js"></script>
 <script src="service-match.js"></script>
 </body>
