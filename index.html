@@ -13,14 +13,13 @@
 </style>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title id="pageTitleTag">巴西华人基督教会-敬拜排班表</title>
-<meta name="description" id="metaDescTag" content="巴西华人基督教会敬拜排班与诗歌库">
+<title id="pageTitleTag">巴西华人基督教会-敬拜排班表2.0</title>
+<meta name="description" id="metaDescTag" content="敬拜排班表2.0与诗歌库">
 <meta property="og:title" id="metaOgTitleTag" content="敬拜排班表">
-<meta property="og:description" id="metaOgDescTag" content="巴西华人基督教会敬拜排班与诗歌库">
+<meta property="og:description" id="metaOgDescTag" content="敬拜排班表2.0与诗歌库">
 <meta property="og:image" id="metaOgImageTag" content="https://duijiao.github.io/schedule/1788092041022.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
-<link rel="stylesheet" href="service-match.css">
-<link rel="stylesheet" href="styles.css?v=20261226c">
+<link rel="stylesheet" href="styles.css?v=20261226l">
 </head>
 <body class="app-loading">
 <div class="app-loader" id="appLoader" aria-live="polite" aria-label="页面加载中">
@@ -50,7 +49,7 @@
 <div class="app-topbar" id="appTopbar">
   <div class="app-topbar-row">
     <div class="app-topbar-id">
-      <div class="app-topbar-title">巴西华人基督教会</div>
+      <div class="app-topbar-title">敬拜排班2.0</div>
       <div class="admin-badge" id="topbarAdminBadge" style="display:none"><i class="ti ti-shield-check"></i>管理员</div>
       <button class="guest-badge" id="topbarGuestBadge" onclick="openLogin()" title="点击登录管理员账号" aria-label="游客模式，点击登录">
         <i class="ti ti-user"></i>游客模式 · 点击登录
@@ -195,7 +194,18 @@
   </div>
 </div>
 
-<div class="modal-overlay" id="editOverlay">
+<div class="modal-overlay" id="editOverlay" onclick="if(editMode==='edit'&&event.target===this)closeEdit()">
+  <!-- 单个岗位修改：原来的底部弹窗 -->
+  <div class="edit-drawer" id="roleDrawer">
+    <div class="picker-handle"></div>
+    <div class="drawer-title" id="roleDrawerTitle"></div>
+    <div class="drawer-sub" id="roleDrawerSub"></div>
+    <div id="roleDrawerSlot"></div>
+    <div class="drawer-actions">
+      <button class="btn-cancel" onclick="closeEdit()">取消</button>
+      <button class="btn-save" onclick="saveEdit()">保存</button>
+    </div>
+  </div>
   <div class="we-page">
     <header class="we-header">
       <button type="button" class="we-icon-btn" onclick="cancelWeekEditor()" aria-label="返回"><i class="ti ti-chevron-left"></i></button>
@@ -219,7 +229,7 @@
         <label class="we-search"><i class="ti ti-search"></i><input id="weekSearch" type="search" placeholder="搜索姓名或拼音" autocomplete="off" oninput="onWeekSearch(this.value)"></label>
         <button type="button" class="we-filter" id="weekFilterBtn" onclick="openWeekFilter()"><i class="ti ti-filter"></i><span id="weekFilterText">筛选</span><i class="ti ti-chevron-down"></i></button>
       </div>
-      <div id="editRoleSections" onclick="onWeekRolesClick(event)"></div>
+      <div id="weekRolesSlot"><div id="editRoleSections" onclick="onWeekRolesClick(event)"></div></div>
     </div>
     <footer class="we-footer">
       <button type="button" class="we-copy" onclick="copyLastWeek()"><i class="ti ti-copy"></i>复制上周</button>
@@ -398,7 +408,7 @@
   </div>
 </div>
 
-<div class="modal-overlay" id="noticeDetailOverlay" onclick="this.classList.remove('open')">
+<div class="modal-overlay center-popup" id="noticeDetailOverlay" onclick="this.classList.remove('open')">
   <div class="notice-detail modal-has-close-btn" onclick="event.stopPropagation()">
     <button class="modal-close-btn" onclick="document.getElementById('noticeDetailOverlay').classList.remove('open')" aria-label="关闭"><i class="ti ti-x"></i></button>
     <div class="picker-handle"></div>
@@ -560,41 +570,27 @@
   </div>
 </div>
 
-<div class="modal-overlay" id="monthOverviewOverlay" onclick="closeMonthOverview(event)">
-  <div class="bookmarks-panel modal-has-close-btn" onclick="event.stopPropagation()">
-    <button class="modal-close-btn" onclick="closeMonthOverview()" aria-label="关闭"><i class="ti ti-x"></i></button>
-    <div class="picker-handle"></div>
-    <div class="bookmarks-title" id="monthOverviewTitle">📅 本月排班总览</div>
-    <div class="bookmarks-sub" id="monthOverviewSub"></div>
-    <div class="bookmarks-list" id="monthOverviewList"></div>
-    <button class="export-btn" style="width:100%;justify-content:center;margin-top:16px" onclick="document.getElementById('monthOverviewOverlay').classList.remove('open');document.getElementById('exportChoiceOverlay').classList.add('open')">
-      <i class="ti ti-download"></i>导出本月排班
-    </button>
-  </div>
-</div>
-<!-- ── Monthly Schedule Editor ──────────────────────── -->
-<div class="modal-overlay monthly-editor-overlay" id="monthlyEditorOverlay" onclick="closeMonthlyEditor(event)">
-  <div class="monthly-editor-panel" onclick="event.stopPropagation()">
-    <div class="monthly-editor-head">
-      <div class="monthly-editor-handle"></div>
-      <div class="monthly-editor-nav">
-        <button class="monthly-editor-nav-btn" onclick="shiftMonthlyEditor(-1)"><i class="ti ti-chevron-left"></i></button>
-        <div style="text-align:center;flex:1;min-width:0;padding:0 8px">
-          <div class="monthly-editor-title" id="monthlyEditorTitle"></div>
-        </div>
-        <button class="monthly-editor-nav-btn" onclick="shiftMonthlyEditor(1)"><i class="ti ti-chevron-right"></i></button>
-        <button class="monthly-editor-nav-btn" onclick="closeMonthlyEditor()" style="margin-left:6px;background:#f0f0ee" title="关闭"><i class="ti ti-x"></i></button>
+<div class="month-page" id="monthlyEditorOverlay" role="dialog" aria-label="月排班">
+  <div class="mp-inner">
+    <header class="mp-top">
+      <button type="button" class="mp-icon" onclick="closeMonthlyEditor()" aria-label="返回"><i class="ti ti-chevron-left"></i></button>
+      <h2>月排班</h2>
+      <label class="mp-icon mp-pick" aria-label="选择月份"><i class="ti ti-calendar-share"></i>
+        <input type="month" id="monthPageInput" onclick="this.showPicker&&this.showPicker()" onchange="pickMonthPage(this.value)">
+      </label>
+    </header>
+    <div class="mp-body">
+      <div class="mp-month">
+        <button type="button" class="mp-icon" onclick="shiftMonthlyEditor(-1)" aria-label="上个月"><i class="ti ti-chevron-left"></i></button>
+        <div id="monthlyEditorTitle"></div>
+        <button type="button" class="mp-icon" onclick="shiftMonthlyEditor(1)" aria-label="下个月"><i class="ti ti-chevron-right"></i></button>
       </div>
-      <div class="monthly-editor-sub" id="monthlyEditorSub"></div>
-    </div>
-    <div class="monthly-editor-body" id="monthlyEditorBody"></div>
-    <div class="me-copy-bar" id="monthlyEditorCopyBar" style="display:none">
-      <button class="me-copy-btn secondary" onclick="meCopyFromLastMonth()">
-        <i class="ti ti-copy"></i>复制上月排班
-      </button>
-      <button class="me-copy-btn danger" onclick="meClearMonth()">
-        <i class="ti ti-trash"></i>清空本月
-      </button>
+      <div id="monthlyEditorBody"></div>
+      <div class="mp-tools" id="monthlyEditorCopyBar" style="display:none">
+        <button type="button" onclick="meCopyFromLastMonth()"><i class="ti ti-copy"></i>复制上月</button>
+        <button type="button" id="meSortBtn" onclick="toggleMonthSort()"><i class="ti ti-arrows-sort"></i>对调顺序</button>
+        <button type="button" class="danger" onclick="meClearMonth()"><i class="ti ti-trash"></i>清空本月</button>
+      </div>
     </div>
   </div>
 </div>
@@ -782,17 +778,14 @@
       </div>
     </div>
 
-    <!-- 服侍匹配测试 悬浮入口开关（仅管理员） -->
-    <div class="settings-section admin-only-section" id="serviceMatchAdminSection" style="display:none">
-      <div class="settings-section-title">🌟 服侍匹配测试（管理员）</div>
-      <div class="settings-card" style="padding:12px 16px;display:flex;flex-direction:column;gap:10px;">
-        <div style="font-size:12px;color:#999;line-height:1.6">
-          控制右下角「服侍匹配」悬浮入口是否对大家显示。就算在这里关闭了，管理员也可以随时回到这个开关重新打开，不会被锁在外面。
-        </div>
+    <!-- 新增排班悬浮按钮开关（仅管理员） -->
+    <div class="settings-section admin-only-section" id="scheduleFabSection" style="display:none">
+      <div class="settings-section-title">新增排班（管理员）</div>
+      <div class="settings-card" style="padding:12px 16px">
         <div class="settings-row" style="padding:0">
-          <div class="settings-row-body"><div class="settings-row-label">开启悬浮入口</div></div>
+          <div class="settings-row-body"><div class="settings-row-label">显示悬浮按钮</div></div>
           <label class="toggle-switch">
-            <input type="checkbox" id="serviceMatchEnabledToggle" onchange="window.ServiceMatch && window.ServiceMatch.setGlobalEnabled(this.checked).then(ok=>{ if(!ok){ this.checked=!this.checked; showToast('保存失败，请稍后重试'); } else { showToast(this.checked?'已开启悬浮入口':'已关闭悬浮入口'); } })">
+            <input type="checkbox" id="scheduleFabToggle" onchange="setScheduleFabEnabled(this.checked)">
             <div class="toggle-track"></div>
             <div class="toggle-thumb"></div>
           </label>
@@ -1409,44 +1402,25 @@
       <div class="schedule-section-label" id="scheduleSectionLabel">本周排班</div>
       <div style="display:flex;align-items:center;gap:6px">
         <div class="view-toggle-wrap">
-          <button class="view-toggle-btn" id="viewBtnList" onclick="setViewMode('list')" title="列表视图">
+          <button class="view-toggle-btn active" id="viewBtnList" onclick="setViewMode('list')" title="列表视图">
             <i class="ti ti-layout-list"></i>
           </button>
-          <button class="view-toggle-btn active" id="viewBtnCard" onclick="setViewMode('card')" title="卡片视图">
+          <button class="view-toggle-btn" id="viewBtnCard" onclick="setViewMode('card')" title="卡片视图">
             <i class="ti ti-layout-cards"></i>
           </button>
         </div>
         <button class="view-toggle-btn" onclick="openMonthOverview()" title="查看本月所有排班">
           <i class="ti ti-calendar-month"></i>
         </button>
-        <button class="admin-monthly-edit-btn" id="adminMonthlyEditBtn" onclick="openMonthlyEditor()" title="按月编辑排班" style="display:none;align-items:center;gap:5px;background:var(--primary);color:#fff;border:none;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;">
-          <i class="ti ti-edit" style="font-size:14px"></i>月排班
-        </button>
-        <button class="schedule-toggle-btn" id="scheduleToggleBtn" onclick="toggleScheduleSection()">
-          <i class="ti ti-chevron-up"></i><span id="scheduleToggleText">收起</span>
+        <button class="schedule-export-btn" onclick="document.getElementById('exportChoiceOverlay').classList.add('open')">
+          <i class="ti ti-download"></i>导出
         </button>
       </div>
     </div>
-    <div class="main-card">
-      <div class="card-date-row">
-        <div class="card-date-label" id="cardDateLabel"></div>
-        <button onclick="document.getElementById('exportChoiceOverlay').classList.add('open')"
-          style="background:var(--primary-light);color:var(--primary);border:none;border-radius:8px;padding:5px 10px;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:4px;font-family:inherit">
-          <i class="ti ti-download" style="font-size:13px"></i>导出
-        </button>
-      </div>
+    <div class="schedule-plain">
       <div class="schedule-body" id="scheduleBody">
-        <hr class="card-divider">
         <div id="shiftList"></div>
-        <div class="add-row">
-          <button class="add-btn admin-add" id="addShiftBtn" onclick="openAddDrawer()" style="display:none">
-            <i class="ti ti-plus" style="font-size:15px"></i>按周排班
-          </button>
-          <button class="add-btn admin-add" id="addShiftMonthlyBtn" onclick="openMonthlyEditor()" style="display:none">
-            <i class="ti ti-edit" style="font-size:15px"></i>按月排班
-          </button>
         </div>
-      </div>
     </div>
     
   </div>
@@ -1458,20 +1432,22 @@
     <!-- <button class="bible-entry-fab" id="bibleEntryFab" onclick="openBiblePage()" title="圣经" aria-label="打开圣经">
       <i class="ti ti-book-2"></i><span>阅读圣经</span>
     </button> -->
+    <div class="sched-fab" id="schedFab">
+      <button type="button" class="sched-fab-main" id="schedFabBtn" onclick="openAddDrawer()" aria-label="新增排班">
+        <i class="ti ti-calendar-plus"></i><span>新增排班</span>
+      </button>
+    </div>
     <button class="back-to-today-fab" id="backToTodayFab" onclick="goToday()">
       <i class="ti ti-calendar-event"></i>回到本周
     </button>
   </div>
 </div>
 <canvas id="exportCanvas"></canvas>
-<div id="serviceMatchRoot"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode@1.4.4/build/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=20261226c"></script>
-<script src="service-match-data.js"></script>
-<script src="service-match.js"></script>
+<script src="app.js?v=20261226l"></script>
 </body>
 </html>
