@@ -1379,26 +1379,10 @@ function setViewMode(mode){
 // ── Bible collapse ────────────────────────────────────
 let bibleCollapsed = true;
 let sermonNotesSaveTimer = null;
-const APP_LOADER_MIN_MS = 850;
+const APP_LOADER_MIN_MS = 400;
+const APP_VERSE_MIN_MS = 4000; // 经文卡片最少显示时间
 const appLoaderStartedAt = Date.now();
-const LOADER_VERSES = [
-  { text: '你的话是我脚前的灯，是我路上的光。', ref: '诗篇 119:105' },
-  { text: '你要专心仰赖耶和华，不可倚靠自己的聪明。', ref: '箴言 3:5' },
-  { text: '凡劳苦担重担的人，可以到我这里来，我就使你们得安息。', ref: '马太福音 11:28' },
-  { text: '应当一无挂虑，只要凡事借着祷告、祈求和感谢，将你们所要的告诉神。', ref: '腓立比书 4:6' },
-  { text: '但那等候耶和华的，必重新得力。', ref: '以赛亚书 40:31' },
-  { text: '我们爱，因为神先爱我们。', ref: '约翰一书 4:19' },
-  { text: '你们要休息，要知道我是神。', ref: '诗篇 46:10' },
-  { text: '你当刚强壮胆，不要惧怕，也不要惊惶。', ref: '约书亚记 1:9' }
-];
-function applyRandomLoaderVerse(){
-  const verseEl = document.getElementById('appLoaderVerse');
-  const refEl = document.getElementById('appLoaderVerseRef');
-  if(!verseEl || !refEl) return;
-  const item = LOADER_VERSES[Math.floor(Math.random() * LOADER_VERSES.length)];
-  verseEl.textContent = item.text;
-  refEl.textContent = item.ref;
-}
+
 function toggleBible(){
   bibleCollapsed = !bibleCollapsed;
   updateBibleCollapseUI();
@@ -1412,6 +1396,9 @@ function hideAppLoader(){
     loader.classList.add('hidden');
     document.body.classList.remove('app-loading');
   }, wait);
+  setTimeout(() => {
+    document.getElementById('appVerseCard')?.classList.add('hidden');
+  }, Math.max(wait, APP_VERSE_MIN_MS - elapsed));
 }
 function updateBibleCollapseUI(){
   const card = document.getElementById('bibleCard');
@@ -1684,7 +1671,7 @@ function renderNotice(key){
   const cur=getCurrentWeekSunday();
   const title=cur && toKey(cur)===key ? '本周服侍' : '当周服侍';
   const card=(label,value,icon,tone)=>`
-    <button type="button" class="ws-card ${tone}${!value||value==='（待上传）'?' pending':''}" onclick="openNoticeDetail('${key}','${dateStr}')">
+    <button type="button" class="ws-card ${tone}${!value||value==='（待上传）'?' pending':''}" onclick="${tone==='sermon'?`openSermonDetail('${key}')`:`openNoticeDetail('${key}','${dateStr}')`}">
       <i class="ti ${icon}"></i>
       <b>${escapeHtml(value==='（待上传）'?'待定':(value||'待定'))}</b>
       <span>${label}</span>
@@ -3891,6 +3878,14 @@ function openSermonDetail(key){
   document.getElementById('sermonDetailDate').textContent=dateLabel;
   document.getElementById('sermonDetailBody').innerHTML=`
     ${editBtn}
+    <div class="sermon-theme-detail-block">
+      <div class="sermon-theme-detail-label">证道人</div>
+      <div class="sermon-theme-detail-value">${escapeHtml((preacher||'').trim()||'待定')}</div>
+    </div>
+    <div class="sermon-theme-detail-block">
+      <div class="sermon-theme-detail-label">证道主题</div>
+      <div class="sermon-theme-detail-value"><strong>${escapeHtml(theme||'暂未设置')}</strong></div>
+    </div>
     ${previewHtml}
     ${audioHtml}
     ${noteHtml}
@@ -7910,7 +7905,6 @@ saveUploadedSongs = async function() {
 
 // ── Boot ─────────────────────────────────────────────
 async function bootstrapApp() {
-  applyRandomLoaderVerse();
   loadBibleBookmarks();
   loadSermonPassages();
   loadSermonThemes();
@@ -7950,4 +7944,5 @@ async function bootstrapApp() {
   maybeShowGlobalNotice(); // 管理员的全局通知层级更高，会先显示，关闭后看到本周通知
 }
 
+setTimeout(hideAppLoader, 12000); // 网络卡住时不让骨架屏一直停留
 bootstrapApp().finally(hideAppLoader);
