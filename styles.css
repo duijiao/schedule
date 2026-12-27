@@ -3559,3 +3559,10 @@ body:has(#statsOverlay.open) .sched-fab { display: none; }
 #editOverlay .we-page .person-chip:has(.we-served) .chip-check { display: none; }
 .we-served { font-size: 10px; opacity: 0.7; white-space: nowrap; }
 .we-dialog .we-sort-opt { width: 100%; margin-bottom: 8px; }
+
+/* 排班工具按钮移到「服侍」标题行 */
+.schedule-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.ws-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ws-head .schedule-section-label { margin-bottom: 0; white-space: nowrap; }
+.schedule-head { justify-content: flex-end; }
+.schedule-head:not(:has(.schedule-actions)) { display: none; }

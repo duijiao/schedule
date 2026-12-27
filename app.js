@@ -1687,6 +1687,17 @@ function pickMonth(y,m){ closeMonthPicker(); const s=getSundaysOfMonth(y,m); sel
 function shiftMonth(d){ const n=new Date(selectedSunday.getFullYear(),selectedSunday.getMonth()+d,1); const s=getSundaysOfMonth(n.getFullYear(),n.getMonth()); selectedSunday=s.length?s[0]:n; render(); }
 
 // ── Notice ────────────────────────────────────────────
+// 视图切换/月排班/导出按钮放在「服侍」标题行；该板块隐藏时退回原位置，避免按钮消失
+let scheduleActionsEl=null;
+function placeScheduleActions(){
+  scheduleActionsEl = scheduleActionsEl || document.getElementById('scheduleActions');
+  const sec=document.getElementById('noticeSection'), home=document.querySelector('.schedule-head');
+  if(!scheduleActionsEl || !sec || !home) return;
+  const slot=sec.querySelector('.ws-head');
+  const target=(slot && getComputedStyle(sec).display!=='none') ? slot : home;
+  if(scheduleActionsEl.parentNode!==target) target.appendChild(scheduleActionsEl);
+}
+window.addEventListener('resize', placeScheduleActions);
 function renderNotice(key){
   const sec=document.getElementById('noticeSection');
   const d=selectedSunday, dateStr=`${d.getMonth()+1}月${d.getDate()}日（${getDateNavLabel(d)}）`;
@@ -1699,6 +1710,7 @@ function renderNotice(key){
       <b>${escapeHtml(value==='（待上传）'?'待定':(value||'待定'))}</b>
       <span>${label}</span>
     </button>`;
+  scheduleActionsEl = scheduleActionsEl || document.getElementById('scheduleActions'); // 重绘前先留住按钮
   sec.innerHTML=`
     <div class="ws-head"><div class="schedule-section-label">${title}</div></div>
     <div class="ws-cards">
@@ -1706,6 +1718,7 @@ function renderNotice(key){
       ${card('证道',data.sermon,'ti-book','sermon')}
       ${card('祷告',data.prayer,'ti-pray','prayer')}
     </div>`;
+  placeScheduleActions();
 }
 const LS_WEEKLY_NOTICE_SHOWN='churchWeeklyNoticeShown';
 // 每天第一次进入网站时，居中弹出本周通知
@@ -4199,7 +4212,7 @@ function buildScheduleListCard(key,shifts){
   }).join('');
   card.innerHTML=`
     <button type="button" class="sl-head" onclick="openMonthOverview()" title="查看本月所有排班">
-      <span class="sl-date">${d.getMonth()+1}月${d.getDate()}日（${d.getDay()===0?'主日':escapeHtml(getDateNavLabel(d))}）</span>
+      <span class="sl-date">敬拜赞美（${d.getMonth()+1}月${d.getDate()}日）</span>
       <span class="sl-total">共 ${total} 人<i class="ti ti-chevron-right"></i></span>
     </button>${rows}`;
   return card;
@@ -6101,6 +6114,7 @@ function applySectionOrderAndVisibility() {
     el.style.order = idx;
   });
   if (bannerEl) bannerEl.style.order = '';
+  placeScheduleActions();
 }
 
 // ── Leave requests (self-service) ─────────────────────
