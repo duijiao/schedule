@@ -4078,10 +4078,49 @@ function closeBiblePage(){
 }
 
 // ── Render shifts (list or card view) ────────────────
+// ── 本周暂未排班 ──────────────────────────────────────
+function hasScheduledPeople(k){ return (scheduleData[k]||[]).some(s=>s.persons && s.persons.length); }
+function emptyWeekDateLabel(k){ const d=weekEditorDate(k); return `${d.getMonth()+1}月${d.getDate()}日`; }
+function renderEmptyWeek(key,list){
+  const dates=Object.keys(scheduleData).filter(hasScheduledPeople).sort();
+  const prev=dates.filter(k=>k<key).pop();
+  const next=dates.find(k=>k>key);
+  const title=`${getRelativeWeekSectionTitle(weekEditorDate(key),'')}暂未排班`;
+  let body;
+  if(isAdmin){
+    body=`<p>可以直接排班${prev?'，或沿用上次名单再修改':''}</p>
+      <button type="button" class="ew-btn" onclick="openAddDrawer()">开始排班</button>
+      ${prev?`<button type="button" class="ew-btn ghost" onclick="copyPreviousSchedule('${key}','${prev}')">复制上次排班（${emptyWeekDateLabel(prev)}）</button>`:''}`;
+  }else if(next){
+    const lead=(scheduleData[next].find(s=>s.role==='主领')||{}).persons||[];
+    body=`<p>下一次已排班</p>
+      <div class="ew-next"><b>${emptyWeekDateLabel(next)}</b>${lead.length?`<span>主领 ${escapeHtml(lead.join('、'))}</span>`:''}</div>
+      <button type="button" class="ew-btn" onclick="selectedSunday=weekEditorDate('${next}');render()">查看这一天</button>`;
+  }else{
+    body=`<p>安排好后会显示在这里</p>
+      <div class="ew-verse">你们要休息，要知道我是神。<small>— 诗篇 46:10</small></div>`;
+  }
+  list.innerHTML=`<div class="ew-card"><i class="ti ti-calendar-off" aria-hidden="true"></i><h3>${title}</h3>${body}</div>`;
+}
+async function copyPreviousSchedule(key,from){
+  if(!isAdmin || hasScheduledPeople(key)) return;
+  if(!confirm(`把 ${emptyWeekDateLabel(from)} 的排班复制到 ${emptyWeekDateLabel(key)}？`)) return;
+  // 只复制岗位和人员，请假标记不带过来
+  scheduleData[key]=scheduleData[from].map(s=>({role:s.role,name:s.name,persons:[...(s.persons||[])],leavePersons:[]}));
+  render();
+  if(!initSupabaseClient()) return;
+  try{
+    await syncRemoteField('schedule_data', scheduleData);
+    showToast('☁️ 排班已复制并同步到云端');
+  }catch(e){
+    console.error('同步排班失败', e);
+    showToast('排班已复制到本地，但云端同步失败');
+  }
+}
 function renderShifts(key){
   const shifts=scheduleData[key]||[];
   const list=document.getElementById('shiftList'); list.innerHTML='';
-  if(!shifts.length){ list.innerHTML=`<div class="empty-state"><i class="ti ti-calendar-off"></i>本月暂未排班</div>`; return; }
+  if(!shifts.length){ renderEmptyWeek(key,list); return; }
 
   if(viewMode==='card'){
     const wrap=document.createElement('div'); wrap.className='card-view-list';
