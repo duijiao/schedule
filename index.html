@@ -19,7 +19,7 @@
 <meta property="og:description" id="metaOgDescTag" content="敬拜排班表2.0与诗歌库">
 <meta property="og:image" id="metaOgImageTag" content="https://duijiao.github.io/schedule/1788092041022.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
-<link rel="stylesheet" href="styles.css?v=20261227sk4">
+<link rel="stylesheet" href="styles.css?v=20261227sk9">
 </head>
 <body class="app-loading">
 <div class="app-loader" id="appLoader" role="status" aria-label="页面加载中">
@@ -241,6 +241,7 @@ document.documentElement.style.setProperty('--sk-top', document.getElementById('
           <div class="we-banner-sub" id="editDrawerSub"></div>
         </div>
       </div>
+      <div class="we-streak" id="weekStreak" onclick="onStreakClick(event)" hidden></div>
       <div class="we-tabs">
         <button type="button" class="we-tab" data-tab="all" onclick="setWeekTab('all')"><i class="ti ti-users"></i><span>全部人员 (<span id="weekAllCount">0</span>)</span></button>
         <button type="button" class="we-tab" data-tab="selected" onclick="setWeekTab('selected')"><i class="ti ti-check"></i><span>已选人员 (<span id="weekSelectedCount">0</span>)</span></button>
@@ -257,6 +258,29 @@ document.documentElement.style.setProperty('--sk-top', document.getElementById('
       <button type="button" class="btn-save" onclick="saveEdit()">保存</button>
     </footer>
     <div class="we-panel" id="weekPanel" onclick="if(event.target===this)closeWeekPanels()"></div>
+  </div>
+</div>
+
+<div class="st-overlay" id="statsOverlay">
+  <div class="st-page">
+    <header class="we-header">
+      <button type="button" class="we-icon-btn" onclick="closeStats()" aria-label="返回"><i class="ti ti-chevron-left"></i></button>
+      <h2>服侍统计</h2>
+      <span class="we-icon-btn" aria-hidden="true"></span>
+    </header>
+    <div class="st-body">
+      <div class="st-seg">
+        <button type="button" data-range="month" onclick="setStatsRange('month')">本月</button>
+        <button type="button" data-range="recent" onclick="setStatsRange('recent')">近 8 周</button>
+        <button type="button" data-range="quarter" onclick="setStatsRange('quarter')">本季度</button>
+      </div>
+      <div class="st-period" id="statsPeriod"></div>
+      <div id="statsList"></div>
+    </div>
+    <footer class="st-footer">
+      <label class="st-skip"><input type="checkbox" id="statsSkip" onchange="setStatsBeforeSchedule(!this.checked)">下次不再显示此页（可在设置中打开）</label>
+      <button type="button" class="btn-save" onclick="goSchedulingFromStats()">前往排班</button>
+    </footer>
   </div>
 </div>
 
@@ -846,6 +870,14 @@ document.documentElement.style.setProperty('--sk-top', document.getElementById('
           <div class="settings-row-body"><div class="settings-row-label">显示悬浮按钮</div></div>
           <label class="toggle-switch">
             <input type="checkbox" id="scheduleFabToggle" onchange="setScheduleFabEnabled(this.checked)">
+            <div class="toggle-track"></div>
+            <div class="toggle-thumb"></div>
+          </label>
+        </div>
+        <div class="settings-row" style="padding:12px 0 0">
+          <div class="settings-row-body"><div class="settings-row-label">排班前显示服侍统计</div></div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="statsBeforeToggle" onchange="setStatsBeforeSchedule(this.checked)">
             <div class="toggle-track"></div>
             <div class="toggle-thumb"></div>
           </label>
@@ -1494,7 +1526,7 @@ document.documentElement.style.setProperty('--sk-top', document.getElementById('
       <i class="ti ti-book-2"></i><span>阅读圣经</span>
     </button> -->
     <div class="sched-fab" id="schedFab">
-      <button type="button" class="sched-fab-main" id="schedFabBtn" onclick="openAddDrawer()" aria-label="新增排班">
+      <button type="button" class="sched-fab-main" id="schedFabBtn" onclick="startScheduling()" aria-label="新增排班">
         <i class="ti ti-calendar-plus"></i><span>新增排班</span>
       </button>
     </div>
@@ -1509,6 +1541,6 @@ document.documentElement.style.setProperty('--sk-top', document.getElementById('
 <script src="https://cdn.jsdelivr.net/npm/qrcode@1.4.4/build/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=20261227sk4"></script>
+<script src="app.js?v=20261227sk9"></script>
 </body>
 </html>

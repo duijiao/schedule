@@ -88,6 +88,29 @@ function cssUrl(url) {
   return 'url("' + String(url).replace(/["\\\n\r]/g, c => encodeURIComponent(c)) + '")';
 }
 
+// ── 同一个人的不同写法 → 统一成一个名字 ──────────────
+// 以后遇到同样情况，在这里加一行：'别的写法': '统一显示的名字'
+const PERSON_ALIASES={ '吴家乐':'家乐' };
+function canonName(name){
+  const n=String(name||'').trim();
+  return Object.prototype.hasOwnProperty.call(PERSON_ALIASES,n) ? PERSON_ALIASES[n] : n;
+}
+function canonNames(list){ return [...new Set((list||[]).map(canonName).filter(Boolean))]; }
+// 把已载入的数据里的旧写法换成统一名字（本地数据载入后、云端数据载入后各调用一次）
+function applyPersonAliases(){
+  Object.values(scheduleData||{}).forEach(rows=>(rows||[]).forEach(row=>{
+    if(!Array.isArray(row.persons)) return;
+    row.persons=canonNames(row.persons);
+    row.name=row.persons.join('/');
+    if(row.leavePersons) row.leavePersons=canonNames(row.leavePersons);
+  }));
+  const lib=rotationConfig?.peopleByRole||{};
+  Object.keys(lib).forEach(role=>{ lib[role]=canonNames(lib[role]); });
+  // 轮流名单按顺序排班，只改名字，不去重，避免打乱轮次
+  ['leader','prayer'].forEach(k=>{ const c=rotationConfig?.[k]; if(Array.isArray(c?.list)) c.list=c.list.map(canonName); });
+  Object.keys(sermonByDate||{}).forEach(k=>{ sermonByDate[k]=canonName(sermonByDate[k]); });
+}
+
 function getRotationPerson(cfg, key) {
   const base = new Date(cfg.base + 'T00:00:00');
   const cur  = new Date(key + 'T00:00:00');
@@ -1525,7 +1548,7 @@ function shiftPersonMonth(delta){
 const LS_MY_NAME='churchMyScheduleName';
 const PN_DEFAULT_COUNT=6;
 let pickingMyName=false;
-function getMyName(){ try{ return localStorage.getItem(LS_MY_NAME)||''; }catch(e){ return ''; } }
+function getMyName(){ try{ return canonName(localStorage.getItem(LS_MY_NAME)); }catch(e){ return ''; } }
 function setMyName(name){
   try{ localStorage.setItem(LS_MY_NAME,name); }catch(e){}
   renderMyEntry(); renderPersonChips();
@@ -1669,7 +1692,7 @@ function renderNotice(key){
   const d=selectedSunday, dateStr=`${d.getMonth()+1}月${d.getDate()}日（${getDateNavLabel(d)}）`;
   const data=getNoticeForKey(key);
   const cur=getCurrentWeekSunday();
-  const title=cur && toKey(cur)===key ? '本周服侍' : '当周服侍';
+  const title=getRelativeWeekSectionTitle(weekEditorDate(key),'服侍');
   const card=(label,value,icon,tone)=>`
     <button type="button" class="ws-card ${tone}${!value||value==='（待上传）'?' pending':''}" onclick="${tone==='sermon'?`openSermonDetail('${key}')`:`openNoticeDetail('${key}','${dateStr}')`}">
       <i class="ti ${icon}"></i>
@@ -4089,7 +4112,7 @@ function renderEmptyWeek(key,list){
   let body;
   if(isAdmin){
     body=`<p>可以直接排班${prev?'，或沿用上次名单再修改':''}</p>
-      <button type="button" class="ew-btn" onclick="openAddDrawer()">开始排班</button>
+      <button type="button" class="ew-btn" onclick="startScheduling()">开始排班</button>
       ${prev?`<button type="button" class="ew-btn ghost" onclick="copyPreviousSchedule('${key}','${prev}')">复制上次排班（${emptyWeekDateLabel(prev)}）</button>`:''}`;
   }else if(next){
     const lead=(scheduleData[next].find(s=>s.role==='主领')||{}).persons||[];
@@ -4521,9 +4544,166 @@ function loadPinyinLib(){
 function matchPersonKeyword(name){
   const kw=weekEditor.keyword.trim().toLowerCase().replace(/\s+/g,'');
   if(!kw) return true;
-  if(name.toLowerCase().includes(kw)) return true;
-  return !!(window.pinyinPro && window.pinyinPro.match(name,kw));
+  // 用别名（如全名）搜索也能找到
+  return [name, ...Object.keys(PERSON_ALIASES).filter(a=>PERSON_ALIASES[a]===name)]
+    .some(n=>n.toLowerCase().includes(kw) || !!(window.pinyinPro && window.pinyinPro.match(n,kw)));
 }
+
+// ── 连续排班提醒：连续 3 个主日（同岗位或不同岗位）都有服侍时提示排班人员 ──
+const STREAK_LIMIT=3;
+// 某个主日服侍的人 → 岗位列表（已请假的不算）
+function weekServeMap(key){
+  const map={};
+  (scheduleData[key]||[]).forEach(s=>(s.persons||[]).forEach(n=>{
+    if(Array.isArray(s.leavePersons) && s.leavePersons.includes(n)) return;
+    (map[n]||(map[n]=[])).push(s.role);
+  }));
+  return map;
+}
+// 当前编辑主日前后相邻的主日排班；返回函数：name → {before:[...], after:[...]}（紧挨着的连续服侍周）
+function makeStreakLookup(){
+  const base=weekEditorDate();
+  if(base.getDay()!==0) return ()=>({before:[],after:[]});
+  const cache={};
+  const week=offset=>cache[offset]||(cache[offset]=(()=>{
+    const d=new Date(base); d.setDate(d.getDate()+offset*7);
+    return {date:d, map:weekServeMap(toKey(d))};
+  })());
+  const walk=(name,step)=>{
+    const list=[];
+    for(let i=1;i<=52;i++){
+      const w=week(i*step);
+      if(!Object.prototype.hasOwnProperty.call(w.map,name)) break;
+      list.push({date:w.date, roles:w.map[name]});
+    }
+    return step<0?list.reverse():list;
+  };
+  return name=>({before:walk(name,-1), after:walk(name,1)});
+}
+function selectedRolesOf(name){ return ROLES.filter(r=>editSelections[r]?.has(name)); }
+function streakTagHtml(name,selected,lookup){
+  const {before,after}=lookup(name), total=before.length+after.length+1;
+  if(total<STREAK_LIMIT) return '';
+  if(selected) return `<span class="we-streak-tag">连${total}周</span>`;
+  // 还没选：本岗位提示此人已经连续服侍了几周；本周已在别的岗位选了他，则显示连续总周数
+  const text=selectedRolesOf(name).length?`连${total}周`:`已连${total-1}周`;
+  return `<span class="we-streak-tag soft">${text}</span>`;
+}
+function renderStreakBar(lookup){
+  const bar=document.getElementById('weekStreak');
+  const names=uniqPeople(ROLES.flatMap(r=>[...(editSelections[r]||[])]));
+  const list=names.map(name=>{
+    const {before,after}=lookup(name);
+    return {name, before, after, total:before.length+after.length+1};
+  }).filter(x=>x.total>=STREAK_LIMIT).sort((a,b)=>b.total-a.total);
+  bar.hidden=!list.length;
+  if(!list.length){ bar.innerHTML=''; return; }
+  const base=weekEditorDate();
+  const step=(d,roles,now)=>`<em class="${now?'now':''}">${d.getMonth()===base.getMonth()?'':`${d.getMonth()+1}月`}${d.getDate()}日 ${escapeHtml(roles.join('、'))}</em>`;
+  const folded=list.length>3 && !weekEditor.streakOpen;
+  const rows=(folded?list.slice(0,3):list).map(x=>{
+    let weeks=[...x.before.map(w=>step(w.date,w.roles)), step(base,selectedRolesOf(x.name),true), ...x.after.map(w=>step(w.date,w.roles))];
+    if(weeks.length>4){ // 连得太长时只显示当前周附近几周
+      const from=Math.max(0,Math.min(x.before.length-2,weeks.length-4));
+      weeks=weeks.slice(from,from+4);
+    }
+    return `<div class="we-streak-row">
+      <div class="we-streak-info"><div><b>${escapeHtml(x.name)}</b><span>连续 ${x.total} 周</span></div><div class="we-streak-path">${weeks.join('')}</div></div>
+      <button type="button" data-unpick="${escapeHtml(x.name)}" aria-label="本周移除 ${escapeHtml(x.name)}">移除</button>
+    </div>`;
+  }).join('');
+  const more=list.length>3?`<button type="button" class="we-streak-more" data-more>${folded?`展开全部 ${list.length} 人`:'收起'}</button>`:'';
+  bar.innerHTML=`<div class="we-streak-title"><i class="ti ti-alert-triangle"></i>${list.length} 人连续服侍 ${STREAK_LIMIT} 周${list.some(x=>x.total>STREAK_LIMIT)?'以上':''}</div>${rows}${more}`;
+}
+function onStreakClick(e){
+  const btn=e.target.closest('button'); if(!btn) return;
+  if(btn.hasAttribute('data-more')) weekEditor.streakOpen=!weekEditor.streakOpen;
+  else {
+    const name=btn.dataset.unpick;
+    selectedRolesOf(name).forEach(r=>editSelections[r].delete(name)); // 只取消本周勾选，不删名单
+    showToast(`已取消本周的 ${name}，点「保存」生效`);
+  }
+  renderEditDrawer();
+}
+
+// ── 服侍统计：次数按「已排班的主日」计算，已请假的不算 ──
+let statsRange='recent';
+const STATS_RECENT_WEEKS=8;
+function hasServing(key){ return (scheduleData[key]||[]).some(s=>s.persons?.length); }
+// 截止日期之前（inclusive 时含当天）最近 8 个已排班的主日
+function recentScheduledSundays(endKey, inclusive){
+  return Object.keys(scheduleData)
+    .filter(k=>(inclusive?k<=endKey:k<endKey) && new Date(k+'T00:00:00').getDay()===0 && hasServing(k))
+    .sort().slice(-STATS_RECENT_WEEKS);
+}
+// name → { n: 服侍周数, gap: 距最近一次隔了几个统计周（没服侍过为 99） }
+function countServing(keys){
+  const map={};
+  keys.forEach((key,i)=>Object.keys(weekServeMap(key)).forEach(name=>{
+    const x=map[name]||(map[name]={n:0,gap:99});
+    x.n++; x.gap=keys.length-1-i;
+  }));
+  return map;
+}
+function statsKeys(){
+  const target=new Date();
+  if(statsRange==='recent'){
+    const today=new Date(); today.setDate(today.getDate()+(7-today.getDay())%7); // 本周主日
+    return recentScheduledSundays(toKey(today), true);
+  }
+  const y=target.getFullYear(), m=target.getMonth();
+  const first=statsRange==='month'?m:m-m%3, last=statsRange==='month'?m:first+2;
+  const keys=[];
+  for(let i=first;i<=last;i++) getAllScheduleDatesOfMonth(y,i).map(toKey).forEach(k=>{ if(hasServing(k)) keys.push(k); });
+  return keys;
+}
+function renderStats(){
+  const keys=statsKeys(), counts=countServing(keys), weeks=keys.length;
+  const names=uniqPeople([...ROLES.flatMap(r=>getRolePeople(r)), ...Object.keys(counts)]);
+  const list=names.map(name=>({name, n:counts[name]?.n||0}))
+    .sort((a,b)=>b.n-a.n || a.name.localeCompare(b.name,'zh'));
+  const kind=n=>(n>=3 && n/weeks>=0.75)?'hi':(n/weeks<=0.125?'lo':'ok');
+  document.querySelectorAll('#statsOverlay [data-range]').forEach(b=>b.classList.toggle('active',b.dataset.range===statsRange));
+  const body=document.getElementById('statsList');
+  if(!weeks || !list.length){
+    document.getElementById('statsPeriod').textContent='';
+    body.innerHTML='<div class="we-empty">这段时间还没有排班数据</div>';
+    return;
+  }
+  const label=k=>{ const d=new Date(k+'T00:00:00'); return `${d.getMonth()+1}月${d.getDate()}日`; };
+  document.getElementById('statsPeriod').textContent=`${label(keys[0])} – ${label(keys[weeks-1])} · 共 ${weeks} 次聚会`;
+  const avg=list.reduce((sum,x)=>sum+x.n,0)/list.length;
+  const hi=list.filter(x=>kind(x.n)==='hi').length, lo=list.filter(x=>kind(x.n)==='lo').length;
+  body.innerHTML=`<div class="st-kpi"><div><b>${avg.toFixed(1)}</b>人均次数</div><div class="hi"><b>${hi}</b>排得偏多</div><div class="lo"><b>${lo}</b>排得偏少</div></div>
+    <div class="st-card">${list.map(x=>`<div class="st-row ${kind(x.n)}">
+      <span class="st-av">${escapeHtml([...x.name][0])}</span><span class="st-name">${escapeHtml(x.name)}</span>
+      <span class="st-bar"><i style="width:${x.n/weeks*100}%"></i><u style="left:${avg/weeks*100}%"></u></span><b>${x.n}</b></div>`).join('')}
+      <div class="st-note">竖线是人均次数 · 橙色偏多，蓝色偏少</div></div>`;
+}
+function setStatsRange(range){ statsRange=range; renderStats(); }
+function isStatsOpen(){ return document.getElementById('statsOverlay').classList.contains('open'); }
+// 点「新增排班 / 开始排班」：开启时先看服侍统计，否则直接进排班页
+function startScheduling(){
+  if(!isAdmin) return;
+  if(settings.statsBeforeSchedule===false) return openAddDrawer();
+  statsRange='recent';
+  document.getElementById('statsSkip').checked=false;
+  renderStats();
+  document.getElementById('statsOverlay').classList.add('open');
+  document.querySelector('#statsOverlay .st-body').scrollTop=0;
+  if(!history.state?.statsPage) history.pushState({statsPage:true},'');
+}
+function hideStats(){ document.getElementById('statsOverlay').classList.remove('open'); }
+function closeStats(){ hideStats(); if(history.state?.statsPage) history.back(); }
+function goSchedulingFromStats(){
+  hideStats();
+  // 用排班页的历史记录替换统计页的，返回键直接回首页
+  if(history.state?.statsPage) history.replaceState({weekEditor:true},'');
+  openAddDrawer();
+}
+function setStatsBeforeSchedule(on){ settings.statsBeforeSchedule=on; saveSettings(); }
+window.addEventListener('popstate',()=>{ if(isStatsOpen() && !history.state?.statsPage) hideStats(); });
+function toggleServedSort(){ settings.sortByServed=!settings.sortByServed; saveSettings(); closeWeekPanels(); renderEditDrawer(); }
 
 // 单个岗位修改弹窗（保持原样）
 function renderRoleDrawer(){
@@ -4564,12 +4744,16 @@ function renderEditDrawer(){
   document.getElementById('weekAllCount').textContent=allNames.size;
   document.getElementById('weekSelectedCount').textContent=selectedNames.size;
   document.querySelectorAll('#editOverlay .we-tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===weekEditor.tab));
-  document.getElementById('weekFilterText').textContent=weekEditor.manage?'管理中':(weekEditor.roleFilter||'筛选');
-  document.getElementById('weekFilterBtn').classList.toggle('active',weekEditor.manage||!!weekEditor.roleFilter);
+  document.getElementById('weekFilterText').textContent=weekEditor.manage?'管理中':(weekEditor.roleFilter||(settings.sortByServed?'少排优先':'筛选'));
+  document.getElementById('weekFilterBtn').classList.toggle('active',weekEditor.manage||!!weekEditor.roleFilter||!!settings.sortByServed);
   document.getElementById('weekFilterBtn').style.display='';
 
   const body=document.getElementById('weekEditorBody'), scrollTop=body.scrollTop;
   const c=document.getElementById('editRoleSections'); c.innerHTML='';
+  const streakOf=makeStreakLookup();
+  renderStreakBar(streakOf);
+  // 「少排的优先」：按本次日期之前最近 8 次主日排班统计（不含正在编辑的这次，勾选时顺序不会跳动）
+  const served=settings.sortByServed ? countServing(recentScheduledSundays(editKey,false)) : null;
   const onlySelected=weekEditor.tab==='selected', searching=!!weekEditor.keyword.trim();
   roles.forEach(role=>{
     if(weekEditor.roleFilter && weekEditor.roleFilter!==role && editMode!=='edit') return;
@@ -4577,6 +4761,7 @@ function renderEditDrawer(){
     const sel=editSelections[role]||new Set();
     const all=uniqPeople([...getRolePeople(role, customPeople[role]||[]), ...sel]);
     const shown=all.filter(p=>(!onlySelected||sel.has(p)) && matchPersonKeyword(p));
+    if(served) shown.sort((a,b)=>(served[a]?.n||0)-(served[b]?.n||0) || (served[b]?.gap??99)-(served[a]?.gap??99));
     if((onlySelected||searching) && !shown.length) return;
     const allOn=shown.length>0 && shown.every(p=>sel.has(p));
     const sec=document.createElement('div'); sec.className='role-section';
@@ -4584,7 +4769,8 @@ function renderEditDrawer(){
     sec.style.setProperty('--role-color',col.badgeBg);
     const chips=shown.map(p=>`<div class="we-chip-wrap">
         <button type="button" class="person-chip ${sel.has(p)?'selected':''}" data-name="${escapeHtml(p)}" aria-pressed="${sel.has(p)}">
-          <i class="ti ti-check chip-check"></i><span class="we-chip-name">${escapeHtml(p)}</span></button>
+          <i class="ti ti-check chip-check"></i><span class="we-chip-name">${escapeHtml(p)}</span>${served?`<small class="we-served">${served[p]?`${served[p].n} 次`:'很久没排'}</small>`:''}</button>
+        ${weekEditor.manage?'':streakTagHtml(p,sel.has(p),streakOf)}
         ${weekEditor.manage?`<button type="button" class="we-chip-del" data-del="${escapeHtml(p)}" aria-label="删除 ${escapeHtml(p)}">×</button>`:''}
       </div>`).join('');
     const addBtn=onlySelected?'':`<button type="button" class="we-add-chip" data-add><i class="ti ti-plus"></i>增加</button>`;
@@ -4655,6 +4841,7 @@ function openWeekFilter(){
   openWeekPanel(`
     <div class="we-dialog-title">筛选</div>
     <div class="we-options">${roles}</div>
+    ${editMode==='edit'?'':`<button type="button" class="we-option we-sort-opt ${settings.sortByServed?'active':''}" aria-pressed="${!!settings.sortByServed}" onclick="toggleServedSort()">${settings.sortByServed?'✓ ':''}少排的优先（显示近 8 次服侍次数）</button>`}
     ${item(weekEditor.manage?'完成名单管理':'管理名单（删除人员）',weekEditor.manage,'toggleWeekManage()')}
     <div class="we-dialog-actions"><button type="button" class="btn-cancel" onclick="closeWeekPanels()">关闭</button></div>`);
 }
@@ -4740,7 +4927,7 @@ function togglePerson(role,name){
 }
 function addCustomPerson(role){
   const inp=document.getElementById(`inp-${role}`);
-  const name=inp.value.trim(); if(!name) return;
+  const name=canonName(inp.value); if(!name) return;
   if(!customPeople[role]) customPeople[role]=[];
   unmarkPersonRemoved(role, name);  // allow re-adding previously deleted people
   addRolePeopleToLibrary(role, name);
@@ -5631,6 +5818,7 @@ function openSettings() {
   if (sfSec) {
     sfSec.style.display = isAdmin ? '' : 'none';
     document.getElementById('scheduleFabToggle').checked = settings.scheduleFab !== false;
+    document.getElementById('statsBeforeToggle').checked = settings.statsBeforeSchedule !== false;
   }
   // 排班分类卡片背景图设置：仅管理员可见
   const roleBgSec = document.getElementById('roleBgSection');
@@ -5936,7 +6124,7 @@ function normalizeLeaveRequests(raw) {
     id: item?.id || (Date.now() + '_' + Math.random().toString(36).slice(2, 8)),
     key: item?.key || '',
     role: item?.role || '',
-    name: item?.name || '',
+    name: canonName(item?.name),
     reason: item?.reason || '',
     status: ['pending', 'approved', 'declined'].includes(item?.status) ? item.status : 'pending',
     createdAt: item?.createdAt || new Date().toISOString(),
@@ -5982,7 +6170,7 @@ function normalizeReminderSubscribers(raw) {
   const seen = new Set();
   return raw.map(item => ({
     email: String(item?.email || '').trim().toLowerCase(),
-    name: String(item?.name || (Array.isArray(item?.watchNames) ? item.watchNames[0] : '') || '').trim(),
+    name: canonName(item?.name || (Array.isArray(item?.watchNames) ? item.watchNames[0] : '') || ''),
     token: String(item?.token || '').trim(),
     addedAt: item?.addedAt || new Date().toISOString(),
   })).filter(item => {
@@ -7137,6 +7325,7 @@ function applyRemoteAppState(row) {
   sermonByDate = normalizeSimpleMap(row?.sermon_by_date || sermonByDate);
   songData = normalizeSongData(row?.song_data || songData);
   scheduleData = normalizeScheduleData(row?.schedule_data || scheduleData);
+  applyPersonAliases();
   sermonPassagesByDate = normalizeSimpleMap(row?.sermon_passages_by_date || sermonPassagesByDate);
   sermonThemesByDate = normalizeSimpleMap(row?.sermon_themes_by_date || sermonThemesByDate);
   sermonAudioByDate = normalizeSimpleMap(row?.sermon_audio_by_date || sermonAudioByDate);
@@ -7958,6 +8147,7 @@ async function bootstrapApp() {
   loadSongLibSongbooks();
   loadSongLibSupabaseConfig();
   loadSettings();
+  applyPersonAliases();
   applySettingsToDOM();
   syncResponsiveLayout();
 
