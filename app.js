@@ -820,14 +820,14 @@ function isSermonSectionCollapsed(key) {
 function toggleSermonSectionCollapse(key) {
   sermonCollapsedByDate[key] = !isSermonSectionCollapsed(key);
   persistSermonCollapsed();
-  renderSermonPassages(key);
+  animateToggle('sermonPassageSection', () => renderSermonPassages(key));
 }
 function isSermonExtraCollapsed(key) {
   return sermonExtrasCollapsedByDate[key] !== false;
 }
 function toggleSermonExtraCollapse(key) {
   sermonExtrasCollapsedByDate[key] = !isSermonExtraCollapsed(key);
-  renderSermonPassages(key);
+  animateToggle('sermonPassageSection', () => renderSermonPassages(key));
 }
 function getSafeExternalUrl(url) {
   const val = String(url || '').trim();
@@ -1389,13 +1389,25 @@ function describeMonthDates(y,m){
 }
 
 // ── State ─────────────────────────────────────────────
-let selectedSunday=null, pickerYear=new Date().getFullYear(), headerCollapsed=false, isAdmin=false, viewMode='list';
+let selectedSunday=null, pickerYear=new Date().getFullYear(), headerCollapsed=true, isAdmin=false, viewMode='list';
+// 记住顶部卡片的收起 / 展开状态
+const LS_HEADER_COLLAPSED='ws_header_collapsed';
+try{ headerCollapsed = localStorage.getItem(LS_HEADER_COLLAPSED) !== '0'; }catch(e){}
+document.getElementById('headerCard').classList.toggle('hc3',headerCollapsed);
+document.getElementById('collapseLabel').textContent=headerCollapsed?'展开':'收起';
+// 记住列表 / 卡片视图
+const LS_VIEW_MODE='ws_view_mode';
+try{ if(localStorage.getItem(LS_VIEW_MODE)==='card') viewMode='card'; }catch(e){}
+document.getElementById('viewBtnList')?.classList.toggle('active', viewMode==='list');
+document.getElementById('viewBtnCard')?.classList.toggle('active', viewMode==='card');
 
 // ── View mode toggle ──────────────────────────────────
 function setViewMode(mode){
   viewMode=mode;
+  try{ localStorage.setItem(LS_VIEW_MODE, mode); }catch(e){}
   document.getElementById('viewBtnList').classList.toggle('active', mode==='list');
   document.getElementById('viewBtnCard').classList.toggle('active', mode==='card');
+  renderNotice(toKey(selectedSunday)); // 服侍卡片样式随视图切换
   renderShifts(toKey(selectedSunday));
 }
 
@@ -1406,9 +1418,27 @@ const APP_LOADER_MIN_MS = 400;
 const APP_VERSE_MIN_MS = 4000; // 经文卡片最少显示时间
 const appLoaderStartedAt = Date.now();
 
+// ── 收起 / 展开：高度过渡 + 内容淡入 ──────────────────
+function animateToggle(id, change, fixedTiming){
+  const el=document.getElementById(id);
+  if(!el || matchMedia('(prefers-reduced-motion: reduce)').matches){ change(); return; }
+  const from=el.offsetHeight;                 // 动画中途再点，从当前高度接着走
+  el._toggleAnim?.cancel();
+  change();
+  const to=el.offsetHeight;
+  if(from===to) return;
+  const timing=fixedTiming || {duration:Math.min(420,240+Math.abs(to-from)/4), easing:'cubic-bezier(.22,.8,.24,1)'};
+  el._toggleAnim=el.animate([
+    {height:from+'px', minHeight:0, overflow:'hidden'},
+    {height:to+'px',   minHeight:0, overflow:'hidden'}
+  ], timing);
+  [...el.children].forEach(child=>{
+    if(child.offsetHeight && !child.classList.contains('header-card-bg')) child.animate([{opacity:.25},{opacity:1}], timing);
+  });
+}
 function toggleBible(){
   bibleCollapsed = !bibleCollapsed;
-  updateBibleCollapseUI();
+  animateToggle('bibleCard', updateBibleCollapseUI);
 }
 function hideAppLoader(){
   const loader = document.getElementById('appLoader');
@@ -1433,11 +1463,70 @@ function updateBibleCollapseUI(){
 }
 
 // ── Collapse ──────────────────────────────────────────
+// ── 顶部卡片背景：从右上角泼墨铺开（图片本身不缩放）──
+const SPLASH_TIMING={duration:500, easing:'cubic-bezier(.3,.6,.3,1)'};
+function splashShape(w,h,scale){
+  const reach=Math.hypot(w,h)*scale;
+  const pts=[`${w+40}px -40px`];
+  for(let i=0;i<=150;i++){
+    const ang=(60+i)*Math.PI/180;
+    // 几道甩开的水花（圆头）+ 起伏的毛边
+    const spike=[[38,.3],[62,.22],[91,.34],[117,.2]].reduce((s,[c,v])=>s+v*Math.exp(-((i-c)**2)/14),0);
+    const k=1.14+spike+.035*Math.sin(i*.73)+.025*Math.sin(i*1.9+1)+.018*Math.sin(i*4.1);
+    pts.push(`${(w+Math.cos(ang)*reach*k).toFixed(1)}px ${(Math.sin(ang)*reach*k).toFixed(1)}px`);
+  }
+  return `polygon(${pts.join(',')})`;
+}
+function snapshotHeaderBg(bg){
+  const s=getComputedStyle(bg), g=document.createElement('div');
+  g.className='hcb-ghost'; g.setAttribute('aria-hidden','true');
+  ['backgroundImage','backgroundSize','backgroundPosition','backgroundRepeat','opacity','maskImage','webkitMaskImage']
+    .forEach(p=>{ g.style[p]=s[p]; });
+  const veil=getComputedStyle(bg,'::after');
+  g.style.setProperty('--veil', veil.display==='none' ? 'none' : veil.backgroundImage);
+  g.style.width=bg.offsetWidth+'px'; g.style.height=bg.offsetHeight+'px';
+  g.style.left=bg.offsetLeft+'px'; g.style.top=bg.offsetTop+'px';
+  return g;
+}
+function toggleHeaderWithSplash(change){
+  const card=document.getElementById('headerCard'), bg=document.getElementById('headerCardBg');
+  const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  card.querySelectorAll('.hcb-ghost').forEach(g=>g.remove());
+  bg.getAnimations().forEach(x=>x.cancel());
+  const ghost=!still && card.classList.contains('has-bg') ? snapshotHeaderBg(bg) : null;
+  animateToggle('headerCard', change, SPLASH_TIMING);
+  if(!ghost) return;
+  bg.after(ghost);
+  const w=ghost.offsetWidth, h=ghost.offsetHeight;
+  let run;
+  if(!headerCollapsed){           // 展开：整图泼过来，原来的一角淡出
+    bg.animate([{clipPath:splashShape(bg.offsetWidth,bg.offsetHeight,0)},{clipPath:splashShape(bg.offsetWidth,bg.offsetHeight,1)}], SPLASH_TIMING);
+    run=ghost.animate([{opacity:ghost.style.opacity},{opacity:0}], {...SPLASH_TIMING, fill:'forwards'});
+  }else{                          // 收起：整图退回右上角，柔和的一角淡入
+    bg.animate([{opacity:0},{opacity:getComputedStyle(bg).opacity}], SPLASH_TIMING);
+    run=ghost.animate([{clipPath:splashShape(w,h,1)},{clipPath:splashShape(w,h,0)}], {...SPLASH_TIMING, fill:'forwards'});
+  }
+  run.onfinish=()=>ghost.remove();
+}
+// 服侍卡片跟随顶部卡片变形：重绘后先回到旧样式，再过渡到新样式
+function morphServiceCards(){
+  const box=document.querySelector('#noticeSection .ws-cards');
+  if(!box) return;
+  box.classList.add('no-anim');
+  box.classList.toggle('open', headerCollapsed);
+  void box.offsetHeight;
+  box.classList.remove('no-anim');
+  box.classList.toggle('open', !headerCollapsed);
+}
 function toggleCollapse(){
   headerCollapsed=!headerCollapsed;
-  document.getElementById('headerCard').classList.toggle('collapsed',headerCollapsed);
-  document.getElementById('collapseLabel').textContent=headerCollapsed?'展开':'收起';
-  render();
+  try{ localStorage.setItem(LS_HEADER_COLLAPSED, headerCollapsed?'1':'0'); }catch(e){}
+  toggleHeaderWithSplash(()=>{
+    document.getElementById('headerCard').classList.toggle('hc3',headerCollapsed);
+    document.getElementById('collapseLabel').textContent=headerCollapsed?'展开':'收起';
+    render();
+  });
+  morphServiceCards();
 }
 
 // ── Auth ──────────────────────────────────────────────
@@ -1713,7 +1802,7 @@ function renderNotice(key){
   scheduleActionsEl = scheduleActionsEl || document.getElementById('scheduleActions'); // 重绘前先留住按钮
   sec.innerHTML=`
     <div class="ws-head"><div class="schedule-section-label">${title}</div></div>
-    <div class="ws-cards">
+    <div class="ws-cards ${viewMode==='card'?'v-card':'v-list'}${headerCollapsed?'':' open'}">
       ${card('主理',data.leader,'ti-microphone','leader')}
       ${card('证道',data.sermon,'ti-book','sermon')}
       ${card('祷告',data.prayer,'ti-pray','prayer')}
@@ -4222,13 +4311,11 @@ function render(){
   const sundays=getAllScheduleDatesOfMonth(year,month);
   const now=new Date();
   const zhWeek=['主日','周一','周二','周三','周四','周五','周六'];
-  document.getElementById('hdrDay').textContent=headerCollapsed ? ZH_MONTHS[month]+'月份' : `${now.getMonth()+1}月${now.getDate()}日`;
+  document.getElementById('hdrDay').textContent=`${now.getMonth()+1}月${now.getDate()}日`;
   const wt=document.getElementById('hdrWeekdayTag'); if(wt) wt.textContent = zhWeek[now.getDay()];
   const todayLabelEl=document.getElementById('hdrTodayLabel');
 if(todayLabelEl){
-  todayLabelEl.textContent = headerCollapsed
-    ? `今天·${now.getMonth()+1}月${now.getDate()}日·${zhWeek[now.getDay()]}`
-    : '今天';
+  todayLabelEl.textContent = '今天';
 }
   document.getElementById('hdrInfo').innerHTML=getSundayCountdownHtml();
   applyHeaderCardStyle();
@@ -4252,10 +4339,19 @@ if(todayLabelEl){
     const filled=(scheduleData[toKey(s)]||[]).some(x=>x.persons && x.persons.length);
     p.className='sunday-pill'+(a?' active':'')+(isCustom?' custom-date':'')+(!a&&toKey(s)===thisKey?' this-week':'');
     const delBtn=(isCustom&&isAdmin)?`<button class="s-del-btn" onclick="event.stopPropagation();removeCustomEventDate('${toKey(s)}')" title="删除这个日期"><i class="ti ti-x"></i></button>`:'';
-    p.innerHTML=`<span class="s-num">${s.getDate()}</span><span class="s-label">${getDateNavLabel(s)}</span><span class="hcb-dot ${filled?'ok':'no'}" title="${filled?'已排班':'未排班'}"></span>${delBtn}`;
+    p.innerHTML=`<span class="s-num">${s.getDate()}</span><span class="s-label">${getDateNavLabel(s)}</span>${headerCollapsed ? `<span class="hcb-dot ${filled?'ok':'no'}" title="${filled?'已排班':'未排班'}"></span>` : (a?'<span class="s-dot"></span>':'')}${delBtn}`;
     p.onclick=()=>{selectedSunday=s;render();};
     nav.appendChild(p);
   });
+  // 展开状态沿用源码样式：管理员在日期条末尾添加特别日期
+  if(isAdmin && !headerCollapsed){
+    const addBtn=document.createElement('button');
+    addBtn.className='sunday-pill-add';
+    addBtn.title='添加特别聚会日期';
+    addBtn.innerHTML='<i class="ti ti-plus"></i>';
+    addBtn.onclick=(e)=>{ e.stopPropagation(); addCustomEventDate(); };
+    nav.appendChild(addBtn);
+  }
   // 日期多到放不下时，让选中的日期保持可见
   const on=nav.querySelector('.sunday-pill.active');
   if(on) nav.scrollLeft=on.offsetLeft-nav.offsetLeft-(nav.clientWidth-on.offsetWidth)/2;
