@@ -19,7 +19,7 @@
 <meta property="og:description" id="metaOgDescTag" content="敬拜排班表2.0与诗歌库">
 <meta property="og:image" id="metaOgImageTag" content="https://duijiao.github.io/schedule/1788092041022.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
-<link rel="stylesheet" href="styles.css?v=20261227sl">
+<link rel="stylesheet" href="styles.css?v=20261228me4">
 </head>
 <body class="app-loading">
 <div class="app-loader" id="appLoader" role="status" aria-label="页面加载中">
@@ -282,6 +282,10 @@ document.documentElement.style.setProperty('--sk-top', document.getElementById('
       <button type="button" class="btn-save" onclick="goSchedulingFromStats()">前往排班</button>
     </footer>
   </div>
+</div>
+
+<div class="as-overlay" id="afterSaveOverlay" onclick="onAfterSaveClick(event)">
+  <div class="as-box" id="afterSaveBox" role="dialog" aria-modal="true"></div>
 </div>
 
 <div class="modal-overlay" id="rosterOverlay" onclick="closeRoster(event)">
@@ -1540,6 +1544,6 @@ document.documentElement.style.setProperty('--sk-top', document.getElementById('
 <script src="https://cdn.jsdelivr.net/npm/qrcode@1.4.4/build/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=20261227sl"></script>
+<script src="app.js?v=20261228me4"></script>
 </body>
 </html>
