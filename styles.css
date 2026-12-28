@@ -3602,3 +3602,12 @@ body:has(#statsOverlay.open) .sched-fab { display: none; }
 /* 泼墨过渡时的临时图层 */
 .hcb-ghost { position: absolute; z-index: 0; pointer-events: none; }
 .hcb-ghost::after { content: ''; position: absolute; inset: 0; background-image: var(--veil); }
+
+/* ── 敬拜列表：顶部展开时＝岗位在上、姓名标签（收起时保持原样） ── */
+.sl-card.open .sl-row { flex-wrap: wrap; row-gap: 8px; }
+.sl-card.open .sl-icon { width: 30px; height: 30px; flex: none; }
+.sl-card.open .sl-role { flex: 1; font-size: 15px; }
+.sl-card.open .sl-num { background: none; padding: 0; font-size: 12px; font-weight: 500; color: var(--text-2); }
+.sl-card.open .sl-names { flex: 1 0 100%; gap: 6px; }
+.sl-card.open .sl-dot { display: none; }
+.sl-card.open .sl-names > span { padding: 0 12px; line-height: 34px; border-radius: 17px; background: #eef0f3; background: var(--sl-soft); font-size: 15px; }

@@ -1518,15 +1518,48 @@ function morphServiceCards(){
   box.classList.remove('no-anim');
   box.classList.toggle('open', !headerCollapsed);
 }
+// ── 敬拜列表跟随顶部卡片：记录旧位置，重绘后平滑移到新位置 ──
+const SL_PARTS='.sl-row, .sl-icon, .sl-role, .sl-num, .sl-names > span';
+function measureShiftList(){
+  const card=document.querySelector('#shiftList .sl-card');
+  if(!card) return null;
+  const base=card.getBoundingClientRect();
+  return { height:base.height, items:[...card.querySelectorAll(SL_PARTS)].map(el=>{
+    const r=el.getBoundingClientRect();
+    return {x:r.left-base.left, y:r.top-base.top, h:r.height};
+  })};
+}
+function morphShiftList(before){
+  const card=document.querySelector('#shiftList .sl-card');
+  if(!before || !card || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const after=measureShiftList(), els=[...card.querySelectorAll(SL_PARTS)];
+  if(after.items.length!==before.items.length) return;
+  const rows=new Map();           // 行自身的位移，子元素要扣掉
+  card.animate([{height:before.height+'px',overflow:'hidden'},{height:after.height+'px',overflow:'hidden'}], SPLASH_TIMING);
+  els.forEach((el,i)=>{
+    const from=before.items[i], to=after.items[i];
+    let dx=from.x-to.x, dy=from.y-to.y;
+    if(el.classList.contains('sl-row')){
+      rows.set(el,{dx,dy});
+      el.animate([{transform:`translate(${dx}px,${dy}px)`,height:from.h+'px',overflow:'hidden'},
+                  {transform:'none',height:to.h+'px',overflow:'hidden'}], SPLASH_TIMING);
+      return;
+    }
+    const row=rows.get(el.closest('.sl-row'))||{dx:0,dy:0};
+    el.animate([{transform:`translate(${dx-row.dx}px,${dy-row.dy}px)`},{transform:'none'}], SPLASH_TIMING);
+  });
+}
 function toggleCollapse(){
   headerCollapsed=!headerCollapsed;
   try{ localStorage.setItem(LS_HEADER_COLLAPSED, headerCollapsed?'1':'0'); }catch(e){}
+  const shiftBefore=measureShiftList();
   toggleHeaderWithSplash(()=>{
     document.getElementById('headerCard').classList.toggle('hc3',headerCollapsed);
     document.getElementById('collapseLabel').textContent=headerCollapsed?'展开':'收起';
     render();
   });
   morphServiceCards();
+  morphShiftList(shiftBefore);
 }
 
 // ── Auth ──────────────────────────────────────────────
@@ -4284,7 +4317,7 @@ const LIST_ROLE_COLORS={'主领':'#ee7b2d','伴唱':'#4287e0','键盘':'#de5078'
 function buildScheduleListCard(key,shifts){
   const d=new Date(key+'T00:00:00');
   const total=new Set(shifts.flatMap(s=>s.persons)).size;
-  const card=document.createElement('div'); card.className='sl-card';
+  const card=document.createElement('div'); card.className='sl-card'+(headerCollapsed?'':' open');
   const rows=shifts.map(s=>{
     const col=roleColors[s.role]||{icon:'ti-user'};
     const leaveSet=new Set(Array.isArray(s.leavePersons)?s.leavePersons:[]);
@@ -4292,7 +4325,7 @@ function buildScheduleListCard(key,shifts){
       ?`<span class="sl-leave"><s>${escapeHtml(p)}</s><em>请假</em></span>`
       :`<span>${escapeHtml(p)}</span>`).join('<i class="sl-dot">·</i>');
     const edit=isAdmin?`title="点击修改" onclick="openEditDrawer('${s.role}','${key}')"`:'';
-    return `<div class="sl-row${isAdmin?' editable':''}" style="--sl-color:${LIST_ROLE_COLORS[s.role]||'#888'}" ${edit}>
+    return `<div class="sl-row${isAdmin?' editable':''}" style="--sl-color:${LIST_ROLE_COLORS[s.role]||'#888'};--sl-soft:${LIST_ROLE_COLORS[s.role]||'#888888'}22" ${edit}>
       <span class="sl-icon"><i class="ti ${col.icon}"></i></span>
       <span class="sl-role">${escapeHtml(s.role)}</span>
       <span class="sl-num">${s.persons.length}人</span>
