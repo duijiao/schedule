@@ -19,7 +19,7 @@
 <meta property="og:description" id="metaOgDescTag" content="敬拜排班表2.0与诗歌库">
 <meta property="og:image" id="metaOgImageTag" content="https://duijiao.github.io/schedule/1788092041022.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
-<link rel="stylesheet" href="styles.css?v=20261228me4">
+<link rel="stylesheet" href="styles.css?v=20261228grid3">
 </head>
 <body class="app-loading">
 <div class="app-loader" id="appLoader" role="status" aria-label="页面加载中">
@@ -214,6 +214,7 @@ document.documentElement.style.setProperty('--sk-top', document.getElementById('
   </div>
 </div>
 
+<div class="gp-mask" id="gridPicker" onclick="onPickerClick(event)" hidden></div>
 <div class="modal-overlay" id="editOverlay" onclick="if(editMode==='edit'&&event.target===this)closeEdit()">
   <!-- 单个岗位修改：原来的底部弹窗 -->
   <div class="edit-drawer" id="roleDrawer">
@@ -226,13 +227,19 @@ document.documentElement.style.setProperty('--sk-top', document.getElementById('
       <button class="btn-save" onclick="saveEdit()">保存</button>
     </div>
   </div>
+  
   <div class="we-page">
     <header class="we-header">
       <button type="button" class="we-icon-btn" onclick="cancelWeekEditor()" aria-label="返回"><i class="ti ti-chevron-left"></i></button>
       <h2 id="editDrawerTitle">新增排班</h2>
       <button type="button" class="we-icon-btn" onclick="openWeekDatePicker()" aria-label="选择日期"><i class="ti ti-calendar-month"></i></button>
     </header>
-    <div class="we-body" id="weekEditorBody">
+    <div class="we-mode" id="weMode" role="tablist">
+        <button type="button" role="tab" data-view="month" onclick="switchEditorView('month')">按月</button>
+        <button type="button" role="tab" data-view="week" onclick="switchEditorView('week')">按周</button>
+      </div>
+      <div class="we-month" id="weMonth" onclick="onGridClick(event)"></div>
+      <div class="we-body" id="weekEditorBody">
       <div class="we-banner" id="weekBanner">
         <div class="we-banner-bg" id="weekBannerBg" aria-hidden="true"></div>
         <i class="ti ti-calendar-event we-banner-icon"></i>
@@ -633,7 +640,7 @@ document.documentElement.style.setProperty('--sk-top', document.getElementById('
         <div id="monthlyEditorTitle"></div>
         <button type="button" class="mp-icon" onclick="shiftMonthlyEditor(1)" aria-label="下个月"><i class="ti ti-chevron-right"></i></button>
       </div>
-      <div id="monthlyEditorBody"></div>
+      <div id="monthlyEditorBody" onclick="onMonthGridClick(event)"></div>
       <div class="mp-tools" id="monthlyEditorCopyBar" style="display:none">
         <button type="button" onclick="meCopyFromLastMonth()"><i class="ti ti-copy"></i>复制上月</button>
         <button type="button" id="meSortBtn" onclick="toggleMonthSort()"><i class="ti ti-arrows-sort"></i>对调顺序</button>
@@ -1544,6 +1551,6 @@ document.documentElement.style.setProperty('--sk-top', document.getElementById('
 <script src="https://cdn.jsdelivr.net/npm/qrcode@1.4.4/build/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=20261228me4"></script>
+<script src="app.js?v=20261228grid3"></script>
 </body>
 </html>

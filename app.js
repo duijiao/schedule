@@ -4664,10 +4664,204 @@ function serializeEditSelections(){
   return JSON.stringify(weekEditorRoles().map(r=>[...(editSelections[r]||[])].sort()));
 }
 function isWeekEditorDirty(){ return serializeEditSelections()!==weekEditor.snapshot; }
+// ── 编辑排班：按月表格（默认）/ 按周（原样式） ──
+let editorView='week', gridMonth={y:0,m:0}, gridPick=null;
+function setEditorView(view){
+  editorView=view; gridPick=null;
+  const page=document.querySelector('#editOverlay .we-page'); if(!page) return;
+  page.classList.toggle('month', view==='month');
+  page.querySelectorAll('#weMode button').forEach(b=>{ const on=b.dataset.view===view; b.classList.toggle('active',on); b.setAttribute('aria-selected',on); });
+  document.getElementById('gridPicker').hidden=true;
+  if(view==='month'){ const d=weekEditorDate(editKey); gridMonth={y:d.getFullYear(), m:d.getMonth()}; renderGrid(); }
+}
+function switchEditorView(view){
+  if(view===editorView) return;
+  if(view==='month'){
+    if(isWeekEditorDirty() && !confirm('本周有还没保存的改动。放弃改动并切换到按月？')) return;
+    loadEditSelections(); renderEditDrawer(); setEditorView('month'); return;
+  }
+  const keys=gridDates();
+  openGridWeek(keys.includes(editKey)?editKey:keys[0]||editKey);
+}
+function openGridWeek(key){ showWeekEditor('add', key, null); }
+function gridDates(){ return getAllScheduleDatesOfMonth(gridMonth.y, gridMonth.m).map(toKey); }
+function gridShift(key, role){ return (scheduleData[key]||[]).find(s=>s.role===role); }
+// 连续服侍：和按周页同一套规则（STREAK_LIMIT 周起提醒，按主日前后数，可跨月）
+function gridRun(name, key){
+  const base=weekEditorDate(key);
+  if(base.getDay()!==0) return {before:[], after:[]};
+  const walk=step=>{
+    const list=[];
+    for(let i=1;i<=52;i++){
+      const d=new Date(base); d.setDate(d.getDate()+i*step*7);
+      const map=weekServeMap(toKey(d));
+      if(!Object.prototype.hasOwnProperty.call(map,name)) break;
+      list.push({key:toKey(d), roles:map[name]});
+    }
+    return step<0?list.reverse():list;
+  };
+  return {before:walk(-1), after:walk(1)};
+}
+function gridStreaks(keys){
+  const runs=[], seen=new Set();
+  keys.forEach(key=>{
+    Object.entries(weekServeMap(key)).forEach(([name,roles])=>{
+      if(seen.has(name+'|'+key)) return;
+      const {before,after}=gridRun(name,key), weeks=[...before,{key,roles},...after];
+      weeks.forEach(w=>seen.add(name+'|'+w.key));
+      if(weeks.length>=STREAK_LIMIT) runs.push({name, weeks});
+    });
+  });
+  return runs.sort((x,y)=>y.weeks.length-x.weeks.length);
+}
+let gridStreakOpen=false;
+function gridStreakHtml(runs, keys){
+  if(!runs.length) return '';
+  const folded=runs.length>2 && !gridStreakOpen;
+  const rows=(folded?runs.slice(0,2):runs).map(r=>{
+    const chips=r.weeks.map(w=>{
+      const d=weekEditorDate(w.key), inMonth=keys.includes(w.key);
+      const text=`${inMonth?'':`${d.getMonth()+1}月`}${d.getDate()}日 ${escapeHtml(w.roles.join('、'))}`;
+      const ri=ROLES.indexOf(w.roles[0]);
+      return inMonth&&ri>=0 ? `<button type="button" data-key="${w.key}" data-role="${ri}">${text}</button>` : `<em>${text}</em>`;
+    }).join('');
+    return `<div class="wg-streak-row"><div><b>${escapeHtml(r.name)}</b><span>连续 ${r.weeks.length} 周</span></div><div class="wg-streak-path">${chips}</div></div>`;
+  }).join('');
+  const names=new Set(runs.map(r=>r.name)).size;
+  return `<div class="wg-streak" role="status"><div class="wg-streak-title"><i class="ti ti-alert-triangle"></i>${names} 人连续服侍 ${STREAK_LIMIT} 周或以上</div>${rows}
+    ${runs.length>2?`<button type="button" class="wg-streak-more" data-more="1">${folded?`展开全部 ${runs.length} 条`:'收起'}</button>`:''}</div>`;
+}
+function gridTableHtml(editable, sorting){
+  const keys=gridDates();
+  const cols=`56px repeat(${keys.length}, minmax(52px, 1fr))`;
+  const runs=editable ? gridStreaks(keys) : []; // 连续服侍提醒只给管理员
+  const hot=new Set(runs.flatMap(r=>r.weeks.map(w=>r.name+'|'+w.key)));
+  const head=keys.map(k=>{ const d=weekEditorDate(k);
+    return `<button type="button" class="wg-cell wg-head" data-week="${k}" aria-label="按周编辑${d.getMonth()+1}月${d.getDate()}日"><b>${d.getDate()}</b><span>${d.getDay()===0?'主日':escapeHtml(getDateNavLabel(d))}</span></button>`; }).join('');
+  const rows=ROLES.map((role,ri)=>`<div class="wg-cell wg-role"><i class="ti ${roleColors[role].icon}" style="background:${MONTH_ROLE_COLORS[role]||'#5C6577'}"></i>${escapeHtml(role)}</div>`+
+    keys.map(k=>{ const s=gridShift(k,role), leave=s?.leavePersons||[];
+      const names=(s?.persons||[]).map(p=>leave.includes(p)?`<s>${escapeHtml(p)}</s>`:`<span${hot.has(p+'|'+k)?' class="hot"':''}>${escapeHtml(p)}</span>`).join('');
+      return `<button type="button" class="wg-cell${names?'':' empty'}" data-key="${k}" data-role="${ri}">${names||(editable?'<i class="ti ti-plus"></i>':'—')}</button>`; }).join('')).join('');
+  const foot='<div class="wg-cell wg-foot">已排</div>'+keys.map(k=>{ const n=ROLES.filter(r=>gridShift(k,r)?.persons?.length).length;
+    return `<div class="wg-cell wg-foot${n===ROLES.length?' full':''}">${n}/${ROLES.length}</div>`; }).join('');
+  const swap=sorting ? '<div class="wg-cell wg-foot">对调</div>'+keys.map((k,i)=>`<div class="wg-cell wg-swap">
+      <button type="button" data-swap="-1" data-idx="${i}" ${i===0?'disabled':''} aria-label="与前一周对调"><i class="ti ti-arrow-left"></i></button>
+      <button type="button" data-swap="1" data-idx="${i}" ${i===keys.length-1?'disabled':''} aria-label="与后一周对调"><i class="ti ti-arrow-right"></i></button></div>`).join('') : '';
+  return `${gridStreakHtml(runs, keys)}
+    <div class="wg-scroll"><div class="wg" style="grid-template-columns:${cols}"><div class="wg-cell wg-head">岗位</div>${head}${swap}${rows}${foot}</div></div>
+    <p class="wg-tip">${editable?'点格子选人，自动保存；点日期进入按周编辑':'点日期查看当周排班'}</p>`;
+}
+function renderGrid(){
+  if(!document.getElementById('editOverlay').classList.contains('open') && editorView!=='month') return;
+  document.getElementById('weMonth').innerHTML=`
+    <div class="wg-month">
+      <button type="button" data-shift="-1" aria-label="上个月"><i class="ti ti-chevron-left"></i></button>
+      <b>${gridMonth.y}年${gridMonth.m+1}月</b>
+      <button type="button" data-shift="1" aria-label="下个月"><i class="ti ti-chevron-right"></i></button>
+    </div>${gridTableHtml(true,false)}`;
+}
+// 月排班页：同一张表格，管理员可编辑，其他人只读
+function onMonthGridClick(e){
+  const t=e.target.closest('button'); if(!t) return;
+  if(t.dataset.week){ meOpenDate(t.dataset.week); return; }
+  if(!isAdmin) return;
+  if(t.dataset.more){ gridStreakOpen=!gridStreakOpen; renderMonthlyEditor(); return; }
+  if(t.dataset.swap){ meSwapWeek(Number(t.dataset.idx), Number(t.dataset.swap)); return; }
+  if(t.dataset.key){ gridMonth={y:meYear, m:meMonth}; openGridPicker(t.dataset.key, ROLES[Number(t.dataset.role)]); }
+}
+function onGridClick(e){
+  const t=e.target.closest('button'); if(!t) return;
+  if(t.dataset.more){ gridStreakOpen=!gridStreakOpen; renderGrid(); return; }
+  if(t.dataset.shift){ const d=new Date(gridMonth.y, gridMonth.m+Number(t.dataset.shift), 1); gridMonth={y:d.getFullYear(), m:d.getMonth()}; renderGrid(); return; }
+  if(t.dataset.week){ openGridWeek(t.dataset.week); return; }
+  if(t.dataset.key) openGridPicker(t.dataset.key, ROLES[Number(t.dataset.role)]);
+}
+function openGridPicker(key, role){
+  if(!isAdmin) return;
+  gridPick={key, role, selected:new Set(gridShift(key,role)?.persons||[])};
+  renderGridPicker();
+}
+function renderGridPicker(){
+  const {key,role,selected}=gridPick, keys=gridDates(), d=weekEditorDate(key);
+  const times=name=>keys.filter(k=>(scheduleData[k]||[]).some(s=>s.persons?.includes(name))).length;
+  const names=[...new Set([...getRolePeople(role,[...selected]), ...selected])];
+  const chips=names.map(n=>{
+    const other=(scheduleData[key]||[]).filter(s=>s.role!==role && s.persons?.includes(n)).map(s=>s.role);
+    const run=gridRun(n,key), total=run.before.length+run.after.length+1;
+    const streak=total>=STREAK_LIMIT ? `<em>${selected.has(n)?'':'选上将'}连${total}周</em>` : '';
+    return `<button type="button" class="gp-chip${selected.has(n)?' on':''}" data-name="${escapeHtml(n)}" aria-pressed="${selected.has(n)}">${escapeHtml(n)}<small>${other.length?'当天已排'+escapeHtml(other.join('、')):'本月'+times(n)+'次'}</small>${streak}</button>`;
+  }).join('');
+  const el=document.getElementById('gridPicker'); el.hidden=false;
+  el.innerHTML=`<div class="gp-sheet" role="dialog" aria-label="选择${escapeHtml(role)}">
+    <div class="gp-head"><div><b>${escapeHtml(role)}</b><span>${d.getMonth()+1}月${d.getDate()}日 · 已选 ${selected.size} 人</span></div>
+      <button type="button" data-act="close" aria-label="关闭"><i class="ti ti-x"></i></button></div>
+    <div class="gp-chips">${chips||'<p>还没有人员，请在下面添加</p>'}</div>
+    <div class="gp-add"><input id="gpInput" placeholder="添加新名字" autocomplete="off" onkeydown="if(event.key==='Enter')addGridName()"><button type="button" data-act="add">添加</button></div>
+    <div class="gp-actions"><button type="button" data-act="clear">清空</button>
+      <button type="button" class="primary" data-act="done">${keys.indexOf(key)<keys.length-1?'完成，下一格 <i class="ti ti-arrow-right"></i>':'完成'}</button></div>
+  </div>`;
+}
+function addGridName(){
+  const name=document.getElementById('gpInput').value.trim(); if(!name) return;
+  gridPick.selected.add(name); addRolePeopleToLibrary(gridPick.role,[name]); renderGridPicker();
+}
+function closeGridPicker(){ gridPick=null; document.getElementById('gridPicker').hidden=true; }
+function onPickerClick(e){
+  e.stopPropagation();
+  if(!gridPick) return;
+  if(e.target.id==='gridPicker') return closeGridPicker();
+  const t=e.target.closest('button'); if(!t) return;
+  if(t.dataset.name!==undefined){
+    const set=gridPick.selected, n=t.dataset.name, top=document.querySelector('.gp-chips').scrollTop;
+    set.has(n)?set.delete(n):set.add(n); renderGridPicker(); document.querySelector('.gp-chips').scrollTop=top; return;
+  }
+  const act=t.dataset.act;
+  if(act==='close') closeGridPicker();
+  if(act==='add') addGridName();
+  if(act==='clear'){ gridPick.selected.clear(); renderGridPicker(); }
+  if(act==='done'){
+    const {key,role,selected}=gridPick, keys=gridDates(), next=keys[keys.indexOf(key)+1];
+    const finishedMonth=saveGridCell(key, role, [...selected]);
+    if(!finishedMonth && next) openGridPicker(next, role); else closeGridPicker();
+  }
+}
+function saveGridCell(key, role, persons){
+  const old=gridShift(key,role);
+  if(JSON.stringify(old?.persons||[])===JSON.stringify(persons)) return false;
+  const d=weekEditorDate(key), year=d.getFullYear(), month=d.getMonth(), wasComplete=isMonthComplete(year,month);
+  let list=scheduleData[key]||[];
+  addRolePeopleToLibrary(role, persons);
+  if(!persons.length) list=list.filter(s=>s.role!==role);
+  else if(old){ old.persons=persons; old.name=persons.join('/'); old.leavePersons=(old.leavePersons||[]).filter(p=>persons.includes(p)); }
+  else list.push({role, name:persons.join('/'), persons, leavePersons:[]});
+  list.sort((x,y)=>ROLES.indexOf(x.role)-ROLES.indexOf(y.role));
+  if(list.length) scheduleData[key]=list; else delete scheduleData[key];
+  if(key===editKey && document.getElementById('editOverlay').classList.contains('open')){ loadEditSelections(); renderEditDrawer(); }
+  render(); renderGrid();
+  if(isMonthPageOpen()) renderMonthlyEditor();
+  const synced=syncGridSchedule();
+  const done=d.getDay()===0 && !wasComplete && isMonthComplete(year,month);
+  if(done) openAfterSave({type:'month', key, year, month, synced});
+  return done;
+}
+// 连续点格子时按顺序上传，后一次一定带着最新数据
+let gridSyncChain=Promise.resolve(true);
+function syncGridSchedule(){
+  gridSyncChain=gridSyncChain.then(async()=>{
+    if(!initSupabaseClient()) return false;
+    try{
+      await upsertRemoteAppState({schedule_data:deepClone(scheduleData), rotation_config:normalizeRotationConfig(rotationConfig)});
+      return true;
+    }catch(e){ console.error('同步排班失败', e); showToast('排班已保存到本地，但云端同步失败'); return false; }
+  });
+  return gridSyncChain;
+}
+
 function showWeekEditor(mode,key,role){
   editMode=mode; editKey=key; editRole=role;
   // 单个岗位用原来的弹窗，按周排班用全屏页面；两者共用同一个人员列表容器
   const single=mode==='edit';
+  setEditorView('week');
   document.getElementById('editOverlay').classList.toggle('single',single);
   document.getElementById(single?'roleDrawerSlot':'weekRolesSlot').appendChild(document.getElementById('editRoleSections'));
   Object.assign(weekEditor,{tab:'all',keyword:'',roleFilter:'',manage:false});
@@ -4681,7 +4875,7 @@ function showWeekEditor(mode,key,role){
   document.getElementById('weekEditorBody').scrollTop=0;
   loadPinyinLib();
 }
-function openAddDrawer(){ if(!isAdmin)return; showWeekEditor('add',toKey(selectedSunday),null); }
+function openAddDrawer(){ if(!isAdmin)return; showWeekEditor('add',toKey(selectedSunday),null); setEditorView('month'); }
 function openEditDrawer(role,key){ if(!isAdmin)return; showWeekEditor('edit',key,role); }
 function closeEdit(){
   closeWeekPanels();
@@ -4692,7 +4886,9 @@ function closeEdit(){
 // 手机返回键 / 侧滑返回：先关弹窗，再从编辑页退回上一级页面，不直接离开网站
 window.addEventListener('popstate',()=>{
   if(editMode==='edit' || !document.getElementById('editOverlay').classList.contains('open')) return;
+  if(history.state?.weekEditor) return; // 只是关掉了上层弹窗，仍停在编辑页
   const stay=()=>history.pushState({weekEditor:true},'');
+  if(gridPick){ closeGridPicker(); stay(); return; }
   if(document.getElementById('weekPanel').classList.contains('open')){ closeWeekPanels(); stay(); return; }
   if(isWeekEditorDirty() && !confirm('排班有改动还没保存，确定要离开吗？')){ stay(); return; }
   closeEdit();
@@ -5468,6 +5664,7 @@ function openMonthlyEditor(){
   if(!history.state?.monthPage) history.pushState({monthPage:true},'');
 }
 function hideMonthPage(){
+  closeGridPicker();
   document.getElementById('monthlyEditorOverlay').classList.remove('open');
   render();
 }
@@ -5477,7 +5674,10 @@ function closeMonthlyEditor(){
 }
 window.addEventListener('popstate',()=>{
   // 从按周排班页返回时状态仍是 monthPage / weekEditor，月排班页保持打开
-  if(isMonthPageOpen() && !history.state?.monthPage && !history.state?.weekEditor) hideMonthPage();
+  if(isMonthPageOpen() && !history.state?.monthPage && !history.state?.weekEditor){
+    if(gridPick){ closeGridPicker(); history.pushState({monthPage:true},''); return; } // 返回键先关选人面板
+    hideMonthPage();
+  }
 });
 function pickMonthPage(value){
   if(!value) return;
@@ -5500,44 +5700,14 @@ function shiftMonthlyEditor(delta){
 
 const MONTH_ROLE_COLORS={'主领':'#EE8A3C','伴唱':'#4A8FE7','键盘':'#DE5478','吉他':'#D9A21B','贝斯':'#5C9E3F','鼓':'#7B6FD6','教歌':'#2A9DA8'};
 function renderMonthlyEditor(){
-  const sundays = getAllScheduleDatesOfMonth(meYear, meMonth);
   document.getElementById('monthlyEditorTitle').textContent = `${meYear}年${meMonth+1}月`;
   document.getElementById('monthPageInput').value = `${meYear}-${String(meMonth+1).padStart(2,'0')}`;
   document.getElementById('monthlyEditorCopyBar').style.display = isAdmin ? 'flex' : 'none';
   document.getElementById('meSortBtn').classList.toggle('active', meSorting);
-
-  const body = document.getElementById('monthlyEditorBody');
-  if(!sundays.length){
-    body.innerHTML = `<div class="me-empty"><i class="ti ti-calendar-off"></i>该月没有排班日期</div>`;
-    return;
-  }
-  const cur = getCurrentWeekSunday();
-  const curKey = cur ? toKey(cur) : null;
-
-  body.innerHTML = sundays.map((s, idx) => {
-    const key = toKey(s);
-    const shifts = scheduleData[key] || [];
-    const isCur = key === curKey;
-    const rows = ROLES.map(role => {
-      const shift = shifts.find(x => x.role === role);
-      if(!shift || !shift.persons.length) return '';
-      return `<span class="mp-role"><i class="ti ${roleColors[role].icon}" style="background:${MONTH_ROLE_COLORS[role]}"></i><span>${role}</span><em>${shift.persons.length}人</em></span>`;
-    }).join('');
-    const end = (isAdmin && meSorting) ? ''
-      : (rows && !isCur ? '' : '<i class="ti ti-chevron-right mp-go"></i>');
-    const swap = (isAdmin && meSorting)
-      ? `<div class="mp-swap">
-          <button type="button" aria-label="与上一周对调" ${idx===0?'disabled':''} onclick="meSwapWeek(${idx},-1)"><i class="ti ti-arrow-up"></i></button>
-          <button type="button" aria-label="与下一周对调" ${idx===sundays.length-1?'disabled':''} onclick="meSwapWeek(${idx},1)"><i class="ti ti-arrow-down"></i></button>
-        </div>` : '';
-    return `<div class="mp-card${isCur?' current':''}">
-      <button type="button" class="mp-main" onclick="meOpenDate('${key}')">
-        <span class="mp-date"><b>${s.getDate()}</b><span>${s.getDay()===0?'主日':getDateWeekdayText(s)}</span></span>
-        <span class="mp-roles">${rows || '<span class="mp-none">尚未排班</span>'}</span>
-        ${end}
-      </button>${swap}
-    </div>`;
-  }).join('');
+  gridMonth={y:meYear, m:meMonth};
+  document.getElementById('monthlyEditorBody').innerHTML = gridDates().length
+    ? gridTableHtml(isAdmin, isAdmin && meSorting)
+    : '<div class="me-empty"><i class="ti ti-calendar-off"></i>该月没有排班日期</div>';
 }
 
 async function meSwapWeek(idx, direction){
@@ -8286,7 +8456,7 @@ function onAfterSaveClick(e){
     hideAfterSave();
     // 用编辑页的历史记录替换弹窗的，避免异步后退把刚打开的编辑页关掉
     if(history.state?.afterSave) history.replaceState({weekEditor:true},'');
-    selectedSunday=next; render(); openAddDrawer();
+    selectedSunday=next; render(); showWeekEditor('add',toKey(next),null);
   }
   else if(act==='image') saveAfterSaveImage();
   else if(act==='backFromPreview'){ afterSave.preview=''; renderAfterSave(); }
