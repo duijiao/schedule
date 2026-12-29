@@ -3789,3 +3789,23 @@ button.wg-cell { cursor: pointer; }
 #headerCard.hc3 .week-nav-wrap > .week-nav { --fl: 0px; --fr: 0px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent); mask-image: linear-gradient(90deg, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent); }
 #headerCard.hc3 .week-nav-wrap > .week-nav.fade-l { --fl: 36px; }
 #headerCard.hc3 .week-nav-wrap > .week-nav.fade-r { --fr: 36px; }
+
+/* ── 新年横幅与弹窗 ─────────────────────────────── */
+.ny-banner[hidden], .ny-overlay[hidden] { display: none; }
+.ny-banner { display: flex; align-items: center; margin: 12px 12px 14px; padding: 10px 4px 10px 16px; border-radius: 20px; overflow: hidden; cursor: pointer; background: linear-gradient(100deg, #fff 40%, #fff1cc); box-shadow: 0 4px 14px rgba(120,80,10,.10); color: #5a3306; }
+.ny-banner-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ny-banner-text strong { font-size: 22px; color: #b45309; letter-spacing: 1px; white-space: nowrap; }
+.ny-banner-text span { font-size: 13px; line-height: 1.6; }
+.ny-banner-text small { font-size: 11px; color: #8a7a63; }
+.ny-banner img { width: 58%; max-width: 230px; height: auto; flex: none; }
+.ny-overlay { position: fixed; inset: 0; z-index: 9000; display: flex; padding: 20px; overflow-y: auto; background: rgba(20,30,25,.55); }
+.ny-card { margin: auto; width: 100%; max-width: 342px; padding: 16px 16px 18px; border-radius: 20px; text-align: center; background: linear-gradient(#fff 50%, #fff0c9); color: #5a3306; }
+.ny-card img { display: block; width: 100%; height: auto; }
+.ny-card h2 { margin: 4px 0; font-size: 26px; color: #b45309; }
+.ny-card p { margin: 6px 0; font-size: 14px; line-height: 1.7; }
+.ny-card small { font-size: 11px; color: #8a7a63; }
+.ny-card button { display: block; width: 100%; margin-top: 14px; padding: 12px; border: 0; border-radius: 22px; background: var(--primary); color: #fff; font-size: 15px; cursor: pointer; }
+.ny-field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.ny-field input { width: 100%; box-sizing: border-box; }
+.ny-status { font-size: 12px; color: #999; }
+@media (min-width: 768px) { .ny-banner { justify-content: center; gap: 48px; } .ny-banner-text { flex: none; } }

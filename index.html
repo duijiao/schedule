@@ -19,7 +19,7 @@
 <meta property="og:description" id="metaOgDescTag" content="敬拜排班表2.0与诗歌库">
 <meta property="og:image" id="metaOgImageTag" content="https://duijiao.github.io/schedule/1788092041022.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
-<link rel="stylesheet" href="styles.css?v=20261229nav2">
+<link rel="stylesheet" href="styles.css?v=20261229ny2">
 </head>
 <body class="app-loading">
 <div class="app-loader" id="appLoader" role="status" aria-label="页面加载中">
@@ -30,6 +30,15 @@
     <div class="sk-duty"><div class="sk-card sk-col"><i class="sk" style="width:40px;height:40px;border-radius:20px"></i><i class="sk" style="width:56px;height:16px;border-radius:8px"></i><i class="sk" style="width:40px;height:20px;border-radius:10px"></i></div><div class="sk-card sk-col"><i class="sk" style="width:40px;height:40px;border-radius:20px"></i><i class="sk" style="width:56px;height:16px;border-radius:8px"></i><i class="sk" style="width:40px;height:20px;border-radius:10px"></i></div><div class="sk-card sk-col"><i class="sk" style="width:40px;height:40px;border-radius:20px"></i><i class="sk" style="width:56px;height:16px;border-radius:8px"></i><i class="sk" style="width:40px;height:20px;border-radius:10px"></i></div></div>
     <i class="sk" style="width:96px;height:18px;border-radius:8px"></i>
     <div class="sk-card"><div class="sk-row"><i class="sk" style="width:36px;height:36px;border-radius:18px"></i><i class="sk" style="width:44px;height:14px;border-radius:8px"></i><i class="sk" style="width:36px;height:22px;border-radius:11px"></i><i class="sk" style="width:64px;height:14px;border-radius:8px"></i></div><div class="sk-row"><i class="sk" style="width:36px;height:36px;border-radius:18px"></i><i class="sk" style="width:44px;height:14px;border-radius:8px"></i><i class="sk" style="width:36px;height:22px;border-radius:11px"></i><i class="sk" style="width:64px;height:14px;border-radius:8px"></i></div><div class="sk-row"><i class="sk" style="width:36px;height:36px;border-radius:18px"></i><i class="sk" style="width:44px;height:14px;border-radius:8px"></i><i class="sk" style="width:36px;height:22px;border-radius:11px"></i><i class="sk" style="width:64px;height:14px;border-radius:8px"></i></div></div>
+  </div>
+</div>
+<div class="ny-overlay" id="nyOverlay" hidden onclick="if(event.target===this)closeNewYearPopup()">
+  <div class="ny-card" role="dialog" aria-modal="true" aria-labelledby="nyTitle">
+    <img src="newyear2027.webp" alt="2027 新年贺图" width="1000" height="667">
+    <h2 id="nyTitle">新年蒙福</h2>
+    <p>愿你在新的一年里<br>恩典满满、喜乐常在！</p>
+    <small>“你以恩典为年岁的冠冕” · 诗篇 65:11</small>
+    <button type="button" onclick="closeNewYearPopup()">进入排班表</button>
   </div>
 </div>
 <div class="sk-verse" id="appVerseCard">
@@ -49,6 +58,14 @@
   { text: '你们要休息，要知道我是神。', ref: '诗篇 46:10' },
   { text: '你当刚强壮胆，不要惧怕，也不要惊惶。', ref: '约书亚记 1:9' }
 ];
+  // 管理员在后台关掉了加载经文（开关状态缓存在本机，云端数据回来前就能生效）
+  try {
+    if (localStorage.getItem('ws_loader_verse') === '0') {
+      document.getElementById('appVerseCard').style.display = 'none';
+      document.querySelector('.sk-verse-space').style.display = 'none';
+      return;
+    }
+  } catch (e) {}
   var v = list[Math.floor(Math.random() * list.length)];
   document.getElementById('appLoaderVerse').textContent = v.text;
   document.getElementById('appLoaderVerseRef').textContent = '— ' + v.ref;
@@ -109,6 +126,12 @@
 <script>
 document.documentElement.style.setProperty('--sk-top', document.getElementById('appTopbar').offsetHeight + 'px');
 </script>
+
+<!-- ── 新年横幅（后台设定的时间段内显示） ───────────────── -->
+<div class="ny-banner" id="nyBanner" hidden onclick="openNewYearPopup()" role="button" tabindex="0" aria-label="查看新年贺卡">
+  <div class="ny-banner-text"><strong>新年蒙福</strong><span id="nyVerse"></span><small id="nyVerseRef"></small></div>
+  <img src="newyear2027.webp" alt="2027 新年贺图" width="1000" height="667">
+</div>
 
 <!-- ── Header ────────────────────────────────────────── -->
 <div class="header-card hc3" id="headerCard">
@@ -871,6 +894,28 @@ document.documentElement.style.setProperty('--sk-top', document.getElementById('
       </div>
     </div>
 
+    <!-- 新年贺卡与加载经文（仅管理员） -->
+    <div class="settings-section admin-only-section" id="newYearSection" style="display:none">
+      <div class="settings-section-title">🎉 新年贺卡与加载经文（管理员）</div>
+      <div class="settings-card" style="padding:12px 16px;display:flex;flex-direction:column;gap:12px;">
+        <div class="settings-row" style="padding:0">
+          <div class="settings-row-body"><div class="settings-row-label">开启新年贺卡（弹窗＋横幅）</div></div>
+          <label class="toggle-switch"><input type="checkbox" id="nyEnabled"><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
+        </div>
+        <label class="ny-field">开启时间<input class="form-input" type="datetime-local" id="nyStart"></label>
+        <label class="ny-field">关闭时间<input class="form-input" type="datetime-local" id="nyEnd"></label>
+        <div class="ny-status" id="nyStatus"></div>
+        <div class="role-bg-btns">
+          <button type="button" class="btn-cancel role-bg-btn" onclick="saveNewYearSettings()">保存贺卡设置</button>
+          <button type="button" class="btn-cancel role-bg-btn" onclick="openNewYearPopup()">预览弹窗</button>
+        </div>
+        <div class="settings-row" style="padding:12px 0 0;border-top:1px solid #eee">
+          <div class="settings-row-body"><div class="settings-row-label">加载时显示随机经文</div></div>
+          <label class="toggle-switch"><input type="checkbox" id="loaderVerseToggle" onchange="setLoaderVerseEnabled(this.checked)"><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
+        </div>
+      </div>
+    </div>
+
     <!-- 新增排班悬浮按钮开关（仅管理员） -->
     <div class="settings-section admin-only-section" id="scheduleFabSection" style="display:none">
       <div class="settings-section-title">新增排班（管理员）</div>
@@ -1549,6 +1594,6 @@ document.documentElement.style.setProperty('--sk-top', document.getElementById('
 <script src="https://cdn.jsdelivr.net/npm/qrcode@1.4.4/build/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=20261229nav2"></script>
+<script src="app.js?v=20261229ny2"></script>
 </body>
 </html>

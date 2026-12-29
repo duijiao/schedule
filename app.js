@@ -61,6 +61,8 @@ function applyWeekBannerStyle() {
   banner.classList.toggle('tone-light', !!url && getHeaderTextTone() === 'light');
 }
 function applyHeaderCardStyle() {
+  applyNewYearBanner();
+  applyLoaderVerseSetting();
   const card = document.getElementById('headerCard');
   if (!card) return;
   const url = getHeaderBgImage();
@@ -6160,6 +6162,12 @@ function openSettings() {
     headerBgSec.style.display = isAdmin ? '' : 'none';
     if (isAdmin) renderHeaderBgSettings();
   }
+  // 新年贺卡与加载经文：仅管理员可见
+  const nySec = document.getElementById('newYearSection');
+  if (nySec) {
+    nySec.style.display = isAdmin ? '' : 'none';
+    if (isAdmin) renderNewYearSettings();
+  }
   // 全局通知弹窗设置：仅管理员可见
   const gnSec = document.getElementById('globalNoticeSection');
   if (gnSec) {
@@ -8739,6 +8747,9 @@ async function bootstrapApp() {
   checkSaturdayReminder();
   checkSongShareLinkFromUrl();
   maybeShowGlobalNotice(); // 管理员的全局通知层级更高，会先显示，关闭后看到本周通知
+  applyNewYearBanner();
+  applyLoaderVerseSetting();
+  scheduleNewYearPopup();
 }
 
 setTimeout(hideAppLoader, 12000); // 网络卡住时不让骨架屏一直停留
@@ -8931,4 +8942,121 @@ async function undoSwap(){
   new MutationObserver(() => requestAnimationFrame(update)).observe(nav, {childList:true});
   if (window.ResizeObserver) new ResizeObserver(update).observe(nav);
   update();
+})();
+
+// ── 新年贺卡（弹窗＋首页横幅）与加载经文开关 ─────────────────────────────
+// churchSite.newYear = { enabled, start, end }，时间存为 ISO（含时区），各地的人在同一时刻开始和结束
+// churchSite.loaderVerse === false 表示关闭加载经文；没设置过则照常显示
+const LS_NEW_YEAR_SHOWN = 'ws_newyear_popup_shown';
+const LS_LOADER_VERSE = 'ws_loader_verse';
+
+function isNewYearActive(now = Date.now()) {
+  const c = churchSite && churchSite.newYear;
+  if (!c || !c.enabled) return false;
+  return now >= Date.parse(c.start) && now < Date.parse(c.end);
+}
+function applyNewYearBanner() {
+  const banner = document.getElementById('nyBanner');
+  if (banner) banner.hidden = !isNewYearActive();
+}
+function openNewYearPopup() {
+  const el = document.getElementById('nyOverlay');
+  if (el) el.hidden = false;
+}
+function closeNewYearPopup() {
+  const el = document.getElementById('nyOverlay');
+  if (el) el.hidden = true;
+}
+// 每台设备每天自动弹一次
+function maybeShowNewYearPopup() {
+  if (!isNewYearActive()) return;
+  const today = new Date().toDateString();
+  try {
+    if (localStorage.getItem(LS_NEW_YEAR_SHOWN) === today) return;
+    localStorage.setItem(LS_NEW_YEAR_SHOWN, today);
+  } catch (e) {}
+  openNewYearPopup();
+}
+// 开着加载经文时，等经文卡片收起后再弹，避免两层叠在一起
+function scheduleNewYearPopup() {
+  const verseOn = document.getElementById('appVerseCard')?.style.display !== 'none';
+  const wait = verseOn ? Math.max(0, APP_VERSE_MIN_MS - (Date.now() - appLoaderStartedAt)) + 300 : APP_LOADER_MIN_MS;
+  setTimeout(maybeShowNewYearPopup, wait);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) applyNewYearBanner(); });
+
+function applyLoaderVerseSetting() {
+  const on = !churchSite || churchSite.loaderVerse !== false;
+  try { localStorage.setItem(LS_LOADER_VERSE, on ? '1' : '0'); } catch (e) {}
+  // 本次加载还没结束就发现已关闭：立即收起
+  if (!on) document.getElementById('appVerseCard')?.classList.add('hidden');
+}
+
+// ISO 时间 → datetime-local 输入框需要的本地时间格式
+function toLocalInputValue(iso) {
+  const t = Date.parse(iso);
+  if (isNaN(t)) return '';
+  return new Date(t - new Date(t).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+function renderNewYearStatus() {
+  const el = document.getElementById('nyStatus');
+  if (!el) return;
+  const c = churchSite.newYear;
+  let text = '未开启';
+  if (c && c.enabled) {
+    if (isNewYearActive()) text = '正在显示';
+    else text = Date.now() < Date.parse(c.start) ? '已开启，还没到开启时间' : '已过关闭时间';
+  }
+  el.textContent = '当前状态：' + text;
+}
+function renderNewYearSettings() {
+  const c = churchSite.newYear || {};
+  // 默认建议：2026-12-31 00:00 到 2027-01-15 00:00（管理员本地时间），保存后才生效
+  document.getElementById('nyEnabled').checked = !!c.enabled;
+  document.getElementById('nyStart').value = toLocalInputValue(c.start) || '2026-12-31T00:00';
+  document.getElementById('nyEnd').value = toLocalInputValue(c.end) || '2027-01-15T00:00';
+  document.getElementById('loaderVerseToggle').checked = churchSite.loaderVerse !== false;
+  renderNewYearStatus();
+}
+async function saveNewYearSettings() {
+  const enabled = document.getElementById('nyEnabled').checked;
+  const start = new Date(document.getElementById('nyStart').value);
+  const end = new Date(document.getElementById('nyEnd').value);
+  if (isNaN(start) || isNaN(end)) { showToast('请填写开启和关闭时间'); return; }
+  if (end <= start) { showToast('关闭时间要晚于开启时间'); return; }
+  try {
+    await saveChurchSiteField({ newYear: { enabled, start: start.toISOString(), end: end.toISOString() } }, ['newYear']);
+    applyNewYearBanner();
+    renderNewYearStatus();
+    showToast('✅ 新年贺卡设置已保存');
+  } catch (e) {
+    showToast('保存失败：' + (e?.message || '请重试'));
+  }
+}
+async function setLoaderVerseEnabled(on) {
+  try {
+    await saveChurchSiteField({ loaderVerse: !!on }, ['loaderVerse']);
+    applyLoaderVerseSetting();
+    showToast(on ? '已开启加载经文' : '已关闭加载经文');
+  } catch (e) {
+    document.getElementById('loaderVerseToggle').checked = !on;
+    showToast('操作失败：' + (e?.message || '请重试'));
+  }
+}
+
+// ── 新年横幅的随机祝福经文（和合本）：每次打开页面换一节 ──
+const NY_BLESSINGS = [
+  ['愿耶和华赐福给你，保护你。', '民数记 6:24'],
+  ['愿耶和华向你仰脸，赐你平安。', '民数记 6:26'],
+  ['你以恩典为年岁的冠冕。', '诗篇 65:11'],
+  ['你出你入，耶和华要保护你，从今时直到永远。', '诗篇 121:8'],
+  ['我向你们所怀的意念是赐平安的意念。', '耶利米书 29:11'],
+  ['每早晨，这都是新的；你的诚实极其广大！', '耶利米哀歌 3:23'],
+  ['看哪，我要做一件新事。', '以赛亚书 43:19'],
+  ['若有人在基督里，他就是新造的人。', '哥林多后书 5:17'],
+];
+(function () {
+  const [text, ref] = NY_BLESSINGS[Math.floor(Math.random() * NY_BLESSINGS.length)];
+  document.getElementById('nyVerse').textContent = text;
+  document.getElementById('nyVerseRef').textContent = '— ' + ref;
 })();
