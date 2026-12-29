@@ -8917,3 +8917,18 @@ async function undoSwap(){
   u.keys.forEach((k,i)=>setDay(k,u.before[i]));
   await syncSwap('已撤销交换');
 }
+
+// ── 日期条两端渐隐：按滚动位置决定哪一边出现 ──
+(function(){
+  const nav = document.getElementById('sundayNav');
+  if (!nav) return;
+  const update = () => {
+    nav.classList.toggle('fade-l', nav.scrollLeft > 2);
+    nav.classList.toggle('fade-r', nav.scrollLeft < nav.scrollWidth - nav.clientWidth - 2);
+  };
+  nav.addEventListener('scroll', update, {passive:true});
+  // 换月重绘、屏幕宽度变化、展开收起后重新判断
+  new MutationObserver(() => requestAnimationFrame(update)).observe(nav, {childList:true});
+  if (window.ResizeObserver) new ResizeObserver(update).observe(nav);
+  update();
+})();

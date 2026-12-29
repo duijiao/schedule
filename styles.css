@@ -3779,3 +3779,13 @@ button.wg-cell { cursor: pointer; }
 .swap-card-text b { display: block; font-size: 16px; }
 .swap-card-text small { display: block; font-size: 12px; color: #6f6d66; }
 .swap-card.on { background: #fff; border-width: 1px; }
+
+/* ── 收起状态：切换月份放到日期两边，一屏三天、可左右滑动 ── */
+#headerCard.hc3 .week-nav-wrap { display: flex; align-items: center; gap: 8px; }
+#headerCard.hc3 .week-nav-wrap > .nav-arrow { display: flex; flex: 0 0 40px; align-items: center; justify-content: center; width: 40px; height: 44px; margin: 0; padding: 0; border: 1px solid #DCE6E1; border-radius: 22px; background: #fff; color: #1F7A58; font-size: 19px; box-shadow: none; cursor: pointer; }
+#headerCard.hc3 .week-nav-wrap > .week-nav { flex: 1; min-width: 0; gap: 10px; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+#headerCard.hc3 .week-nav > .sunday-pill { flex: 0 0 max(52px, calc((100% - 72px) / 3)); min-width: 0; height: 76px; scroll-snap-align: center; }
+/* 两端渐隐：哪一边还有日期，哪一边才出现 */
+#headerCard.hc3 .week-nav-wrap > .week-nav { --fl: 0px; --fr: 0px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent); mask-image: linear-gradient(90deg, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent); }
+#headerCard.hc3 .week-nav-wrap > .week-nav.fade-l { --fl: 36px; }
+#headerCard.hc3 .week-nav-wrap > .week-nav.fade-r { --fr: 36px; }
