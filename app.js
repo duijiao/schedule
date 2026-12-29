@@ -8958,6 +8958,7 @@ function isNewYearActive(now = Date.now()) {
 function applyNewYearBanner() {
   const banner = document.getElementById('nyBanner');
   if (banner) banner.hidden = !isNewYearActive();
+  syncNewYearStack();
 }
 function openNewYearPopup() {
   const el = document.getElementById('nyOverlay');
@@ -9059,4 +9060,72 @@ const NY_BLESSINGS = [
   const [text, ref] = NY_BLESSINGS[Math.floor(Math.random() * NY_BLESSINGS.length)];
   document.getElementById('nyVerse').textContent = text;
   document.getElementById('nyVerseRef').textContent = '— ' + ref;
+})();
+
+// ── 新年卡叠在日期卡上：停 3 秒向左滑开，向右滑可叫回来 ──
+var nyStackTimer;          // 用 var：启动读取数据时就会用到，早于本段代码执行
+function nyStackParts(){
+  return [document.getElementById('nyStack'), document.getElementById('nyBanner'), document.getElementById('headerCard')];
+}
+function showNewYearOnTop(on){
+  const [stack,banner]=nyStackParts();
+  if(stack.classList.contains('gone')===!on) return;
+  const before=getComputedStyle(banner);
+  const from={transform:before.transform, zIndex:before.zIndex};
+  banner.getAnimations().forEach(x=>x.cancel());
+  stack.classList.toggle('gone', !on);
+  banner.setAttribute('aria-label', on?'查看新年贺卡':'把新年贺卡翻到前面');
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const after=getComputedStyle(banner), to={transform:after.transform, zIndex:after.zIndex};
+  const side='translateX(-92%) rotate(-7deg)';   // 先抽到左边，再插到后面（或前面）
+  banner.animate([from,{transform:side,zIndex:from.zIndex,offset:.48},{transform:side,zIndex:to.zIndex,offset:.52},to],
+    {duration:650, easing:'ease-in-out'});
+}
+function stopNewYearAuto(){ clearTimeout(nyStackTimer); nyStackTimer=null; }
+// 等骨架屏收起、弹窗关掉以后才开始计时
+function startNewYearAuto(){
+  stopNewYearAuto();
+  nyStackTimer=setTimeout(function tick(){
+    const busy=document.body.classList.contains('app-loading') || document.getElementById('nyOverlay')?.hidden===false || document.hidden;
+    if(busy){ nyStackTimer=setTimeout(()=>{ startNewYearAuto(); }, 500); return; }
+    showNewYearOnTop(false);
+  }, 3000);
+}
+function syncNewYearStack(){
+  const [stack,banner,card]=nyStackParts();
+  if(!stack||!banner||!card) return;
+  const on=!banner.hidden;
+  if(on===stack.classList.contains('on')) return;
+  stack.classList.toggle('on', on);
+  if(!on){ stopNewYearAuto(); stack.classList.remove('gone'); return; }
+  banner.style.margin=getComputedStyle(card).margin;   // 和日期卡对齐
+  showNewYearOnTop(true);
+  startNewYearAuto();
+}
+(function(){
+  const stack=document.getElementById('nyStack');
+  if(!stack) return;
+  let start=null;
+  stack.addEventListener('touchstart', e=>{
+    start=null;
+    if(!stack.classList.contains('on')) return;
+    if(e.touches.length!==1 || e.target.closest('.week-nav-wrap, .week-nav')) return;   // 日期排自己要左右滑
+    start={x:e.touches[0].clientX, y:e.touches[0].clientY};
+  }, {passive:true});
+  stack.addEventListener('touchend', e=>{
+    if(!start) return;
+    const dx=e.changedTouches[0].clientX-start.x, dy=e.changedTouches[0].clientY-start.y;
+    start=null;
+    if(Math.abs(dx)<50 || Math.abs(dx)<Math.abs(dy)*1.5) return;
+    stopNewYearAuto();                               // 自己滑过就不再自动切换
+    showNewYearOnTop(dx>0);
+  }, {passive:true});
+  // 点后面露出的那条边：先翻到前面，不直接开弹窗
+  stack.addEventListener('click', e=>{
+    if(!stack.classList.contains('on') || !stack.classList.contains('gone') || !e.target.closest('#nyBanner')) return;
+    e.stopPropagation(); e.preventDefault();
+    stopNewYearAuto();
+    showNewYearOnTop(true);
+  }, true);
+  syncNewYearStack();
 })();

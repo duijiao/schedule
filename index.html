@@ -19,7 +19,7 @@
 <meta property="og:description" id="metaOgDescTag" content="敬拜排班表2.0与诗歌库">
 <meta property="og:image" id="metaOgImageTag" content="https://duijiao.github.io/schedule/1788092041022.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
-<link rel="stylesheet" href="styles.css?v=20261229ny2">
+<link rel="stylesheet" href="styles.css?v=20261229ny3">
 </head>
 <body class="app-loading">
 <div class="app-loader" id="appLoader" role="status" aria-label="页面加载中">
@@ -128,6 +128,7 @@ document.documentElement.style.setProperty('--sk-top', document.getElementById('
 </script>
 
 <!-- ── 新年横幅（后台设定的时间段内显示） ───────────────── -->
+<div class="ny-stack" id="nyStack">
 <div class="ny-banner" id="nyBanner" hidden onclick="openNewYearPopup()" role="button" tabindex="0" aria-label="查看新年贺卡">
   <div class="ny-banner-text"><strong>新年蒙福</strong><span id="nyVerse"></span><small id="nyVerseRef"></small></div>
   <img src="newyear2027.webp" alt="2027 新年贺图" width="1000" height="667">
@@ -173,6 +174,7 @@ document.documentElement.style.setProperty('--sk-top', document.getElementById('
     <span id="collapseLabel">展开</span>
   </div>
 </div>
+</div><!-- /nyStack -->
 
 <!-- ── Modals ─────────────────────────────────────────── -->
 <div class="modal-overlay" id="searchOverlay" onclick="closeSearchModal(event)">
@@ -1594,6 +1596,6 @@ document.documentElement.style.setProperty('--sk-top', document.getElementById('
 <script src="https://cdn.jsdelivr.net/npm/qrcode@1.4.4/build/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=20261229ny2"></script>
+<script src="app.js?v=20261229ny3"></script>
 </body>
 </html>
