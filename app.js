@@ -1538,6 +1538,7 @@ function morphShiftList(before){
   card.animate([{height:before.height+'px',overflow:'hidden'},{height:after.height+'px',overflow:'hidden'}], SPLASH_TIMING);
   els.forEach((el,i)=>{
     const from=before.items[i], to=after.items[i];
+    if(!from.h || !to.h) return;   // 合并卡片里隐藏的元素不做动画
     let dx=from.x-to.x, dy=from.y-to.y;
     if(el.classList.contains('sl-row')){
       rows.set(el,{dx,dy});
@@ -1610,7 +1611,7 @@ function getPersonDuties(name, year, month){
   const list=[];
   getAllScheduleDatesOfMonth(year, month).forEach(date=>{
     const key=toKey(date), n=getNoticeForKey(key);
-    [['主理',n.leader,'ti-microphone','#C2603C'],['证道',n.sermon,'ti-book','#2F75C0'],['祷告',n.prayer,'ti-pray','#578C2E']]
+    [['主理',n.leader,'ti-microphone-2','#C2603C'],['证道',n.sermon,'ti-book','#2F75C0'],['祷告',n.prayer,'ti-pray','#578C2E']]
       .forEach(([role,who,icon,color])=>{ if(who===name) list.push({date,role,icon,color,leave:false}); });
     (scheduleData[key]||[]).forEach(s=>{
       if(!s.persons || !s.persons.includes(name)) return;
@@ -1860,9 +1861,9 @@ function renderNotice(key){
     </button>`;
   scheduleActionsEl = scheduleActionsEl || document.getElementById('scheduleActions'); // 重绘前先留住按钮
   sec.innerHTML=`
-    <div class="ws-head"><div class="schedule-section-label">${title}</div></div>
+    <div class="ws-head"><div class="ws-title"><div class="schedule-section-label">${title}</div><small class="ws-sub">${d.getMonth()+1}月${d.getDate()}日 ${getDateNavLabel(d)}</small></div></div>
     <div class="ws-cards ${viewMode==='card'?'v-card':'v-list'}${headerCollapsed?'':' open'}">
-      ${card('主理',data.leader,'ti-microphone','leader')}
+      ${card('主理',data.leader,'ti-microphone-2','leader')}
       ${card('证道',data.sermon,'ti-book','sermon')}
       ${card('祷告',data.prayer,'ti-pray','prayer')}
     </div>`;
@@ -1884,7 +1885,7 @@ function openNoticeDetail(key,dateStr){
   document.getElementById('noticeDetailTitle').textContent=`本周通知 · ${dateStr}`;
   document.getElementById('noticeDetailBody').innerHTML=`
     <div class="notice-detail-row">
-      <div class="nd-icon" style="background:#FAECE7"><i class="ti ti-microphone" style="color:#993C1D"></i></div>
+      <div class="nd-icon" style="background:#FAECE7"><i class="ti ti-microphone-2" style="color:#993C1D"></i></div>
       <div><div class="nd-label">主理</div><div class="nd-value">${escapeHtml(data.leader)}</div></div>
     </div>
     <div class="notice-detail-row">
@@ -4360,7 +4361,7 @@ function buildScheduleListCard(key,shifts){
   }).join('');
   card.innerHTML=`
     <button type="button" class="sl-head" onclick="openMonthOverview()" title="查看本月所有排班">
-      <span class="sl-date">敬拜赞美（${d.getMonth()+1}月${d.getDate()}日）</span>
+      <span class="sl-date">敬拜赞美<span class="sl-day">（${d.getMonth()+1}月${d.getDate()}日）</span></span>
       <span class="sl-total">共 ${total} 人<i class="ti ti-chevron-right"></i></span>
     </button>${rows}`;
   return card;
@@ -4667,7 +4668,7 @@ function isWeekEditorDirty(){ return serializeEditSelections()!==weekEditor.snap
 // ── 编辑排班：按月表格（默认）/ 按周（原样式） ──
 let editorView='week', gridMonth={y:0,m:0}, gridPick=null;
 function setEditorView(view){
-  editorView=view; gridPick=null;
+  editorView=view; gridPick=null; resetSwap();
   const page=document.querySelector('#editOverlay .we-page'); if(!page) return;
   page.classList.toggle('month', view==='month');
   page.querySelectorAll('#weMode button').forEach(b=>{ const on=b.dataset.view===view; b.classList.toggle('active',on); b.setAttribute('aria-selected',on); });
@@ -4758,12 +4759,20 @@ function renderGrid(){
       <button type="button" data-shift="-1" aria-label="上个月"><i class="ti ti-chevron-left"></i></button>
       <b>${gridMonth.y}年${gridMonth.m+1}月</b>
       <button type="button" data-shift="1" aria-label="下个月"><i class="ti ti-chevron-right"></i></button>
-    </div>${gridTableHtml(true,false)}`;
+    </div>
+    <button type="button" data-swaptoggle="1" class="swap-card${meSwap?' on':''}">
+      <span class="swap-card-ic" aria-hidden="true"><i class="ti ti-arrows-exchange"></i></span>
+      <span class="swap-card-text"><b>${meSwap?'退出交换':'交换排班'}</b><small>${meSwap?'回到点日期进入按周编辑':'整天或单个岗位，可撤销'}</small></span>
+      <i class="ti ti-chevron-right" aria-hidden="true"></i>
+    </button>${gridTableHtml(true,false)}`;
+  decorateSwap();
 }
 // 月排班页：同一张表格，管理员可编辑，其他人只读
 function onMonthGridClick(e){
   const t=e.target.closest('button'); if(!t) return;
-  if(t.dataset.week){ meOpenDate(t.dataset.week); return; }
+  if(t.dataset.week && !meSwap){ meOpenDate(t.dataset.week); return; }
+  if(t.dataset.swapmode){ meSwap={mode:t.dataset.swapmode, a:null, b:null}; renderMonthlyEditor(); return; }
+  if(meSwap){ pickSwap(t); return; }
   if(!isAdmin) return;
   if(t.dataset.more){ gridStreakOpen=!gridStreakOpen; renderMonthlyEditor(); return; }
   if(t.dataset.swap){ meSwapWeek(Number(t.dataset.idx), Number(t.dataset.swap)); return; }
@@ -4771,8 +4780,11 @@ function onMonthGridClick(e){
 }
 function onGridClick(e){
   const t=e.target.closest('button'); if(!t) return;
+  if(t.dataset.swaptoggle){ toggleMonthSwap(); return; }
+  if(t.dataset.swapmode){ meSwap={mode:t.dataset.swapmode, a:null, b:null}; renderGrid(); return; }
   if(t.dataset.more){ gridStreakOpen=!gridStreakOpen; renderGrid(); return; }
   if(t.dataset.shift){ const d=new Date(gridMonth.y, gridMonth.m+Number(t.dataset.shift), 1); gridMonth={y:d.getFullYear(), m:d.getMonth()}; renderGrid(); return; }
+  if(meSwap && !t.dataset.shift){ pickSwap(t); return; }
   if(t.dataset.week){ openGridWeek(t.dataset.week); return; }
   if(t.dataset.key) openGridPicker(t.dataset.key, ROLES[Number(t.dataset.role)]);
 }
@@ -4878,6 +4890,7 @@ function showWeekEditor(mode,key,role){
 function openAddDrawer(){ if(!isAdmin)return; showWeekEditor('add',toKey(selectedSunday),null); setEditorView('month'); }
 function openEditDrawer(role,key){ if(!isAdmin)return; showWeekEditor('edit',key,role); }
 function closeEdit(){
+  resetSwap();
   closeWeekPanels();
   document.getElementById('editOverlay').classList.remove('open');
   if(isMonthPageOpen()) renderMonthlyEditor();
@@ -5659,6 +5672,7 @@ function openMonthlyEditor(){
   meYear = d.getFullYear();
   meMonth = d.getMonth();
   meSorting = false;
+  meSwap = null;
   renderMonthlyEditor();
   document.getElementById('monthlyEditorOverlay').classList.add('open');
   if(!history.state?.monthPage) history.pushState({monthPage:true},'');
@@ -5708,6 +5722,7 @@ function renderMonthlyEditor(){
   document.getElementById('monthlyEditorBody').innerHTML = gridDates().length
     ? gridTableHtml(isAdmin, isAdmin && meSorting)
     : '<div class="me-empty"><i class="ti ti-calendar-off"></i>该月没有排班日期</div>';
+  decorateSwap();
 }
 
 async function meSwapWeek(idx, direction){
@@ -6271,7 +6286,7 @@ function renderDesktopWeekCard(key) {
   const info = getNoticeForKey(key);
   const date = selectedSunday;
   const items = [
-    { label: '主领', value: info.leader, bg: '#FAECE7', color: '#993C1D', icon: 'ti-microphone' },
+    { label: '主领', value: info.leader, bg: '#FAECE7', color: '#993C1D', icon: 'ti-microphone-2' },
     { label: '证道', value: info.sermon, bg: '#EAF2FF', color: '#185FA5', icon: 'ti-book' },
     { label: '祷告', value: info.prayer, bg: '#ECF9E8', color: '#3B6D11', icon: 'ti-pray' },
   ];
@@ -6401,9 +6416,20 @@ function onAppScroll() {
 window.addEventListener('scroll', onAppScroll, { passive: true });
 window.addEventListener('load', syncTopbarSpacer);
 
+// 收起状态下把「服侍三人」和「敬拜赞美」拼成一张卡片；展开状态保持原样
+function updateMergedWeekCard() {
+  const main = document.getElementById('mainSchedule');
+  if (!main) return;
+  const shown = (settings.sectionOrder || []).filter(k => settings.sectionVisible[k]);
+  const i = shown.indexOf('notice');
+  main.classList.toggle('merge-week',
+    headerCollapsed && !isDesktopLayout() && i >= 0 && shown[i + 1] === 'schedule');
+}
+
 function applySectionOrderAndVisibility() {
   const container = document.getElementById('mainSchedule');
   if (!container) return;
+  updateMergedWeekCard();
   const noticeEl = document.getElementById('noticeSection');
   const topCardsEl = document.getElementById('topCardsRow');
   const scheduleEl = document.getElementById('mainScheduleInner');
@@ -8751,3 +8777,143 @@ function stepScheduleDate(step){
     if(quick && Math.abs(dx)>60 && Math.abs(dx)>Math.abs(dy)*1.6) stepScheduleDate(dx<0?1:-1);
   }, {passive:true});
 })();
+
+// ── 月排班：整天 / 单岗位交换，带撤销 ─────────────────
+let meSwap=null;      // {mode:'day'|'role', a:{key,role}, b:{key,role}}
+let meUndo=null;
+function swapCtx(){
+  const inEditor=document.getElementById('editOverlay').classList.contains('open') && editorView==='month';
+  return { inEditor,
+    overlay:document.getElementById(inEditor?'editOverlay':'monthlyEditorOverlay'),
+    body:document.getElementById(inEditor?'weMonth':'monthlyEditorBody') };
+}
+function refreshSwap(){ if(swapCtx().inEditor) renderGrid(); else renderMonthlyEditor(); }
+function resetSwap(){
+  meSwap=null;
+  document.getElementById('swapSheet')?.remove();
+  ['editOverlay','monthlyEditorOverlay'].forEach(id=>document.getElementById(id)?.classList.remove('swapping'));
+}
+const swapDateLabel=k=>{ const d=weekEditorDate(k); return `${d.getMonth()+1}月${d.getDate()}日`; };
+function toggleMonthSwap(){
+  if(!isAdmin) return;
+  meSwap=meSwap?null:{mode:'day',a:null,b:null};
+  refreshSwap();
+  if(meSwap) swapCtx().body.querySelector('.swap-seg')?.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+function pickSwap(t){
+  let pick=null;
+  if(meSwap.mode==='day'){
+    const key=t.dataset.week||t.dataset.key;
+    if(key) pick={key};
+  }else if(t.dataset.key){
+    pick={key:t.dataset.key, role:ROLES[Number(t.dataset.role)]};
+  }else if(t.dataset.week){ showToast('单个岗位交换：请点表格里的格子'); return; }
+  if(!pick) return;
+  const same=x=>x && x.key===pick.key && x.role===pick.role;
+  if(same(meSwap.a)){ meSwap.a=meSwap.b; meSwap.b=null; }        // 再点一次取消选择
+  else if(same(meSwap.b)) meSwap.b=null;
+  else if(!meSwap.a) meSwap.a=pick;
+  else if(pick.role!==meSwap.a.role){ showToast(`请点同一行（${meSwap.a.role}）的另一个日期`); return; }
+  else meSwap.b=pick;
+  refreshSwap();
+}
+// 只换名单；请假是针对某一天的，留在原日期
+function swappedDays(a,b){
+  const copy=k=>deepClone(scheduleData[k]||[]);
+  const dayA=copy(a.key), dayB=copy(b.key);
+  const onLeave=day=>new Set(day.flatMap(s=>s.leavePersons||[]));
+  const leaveA=onLeave(dayA), leaveB=onLeave(dayB);
+  const roles=meSwap.mode==='day' ? [...new Set([...dayA,...dayB].map(s=>s.role))] : [a.role];
+  const put=(day,role,persons,leave)=>{
+    const i=day.findIndex(s=>s.role===role);
+    if(!persons.length){ if(i>=0) day.splice(i,1); return; }
+    const item={role,name:persons.join('/'),persons:[...persons],leavePersons:persons.filter(p=>leave.has(p))};
+    if(i>=0) day[i]={...day[i],...item}; else day.push(item);
+  };
+  const conflicts=[];
+  roles.forEach(role=>{
+    const pa=dayA.find(s=>s.role===role)?.persons||[], pb=dayB.find(s=>s.role===role)?.persons||[];
+    put(dayA,role,pb,leaveA); put(dayB,role,pa,leaveB);
+    pb.filter(p=>leaveA.has(p)).forEach(p=>conflicts.push(`${p} 在 ${swapDateLabel(a.key)} 已请假`));
+    pa.filter(p=>leaveB.has(p)).forEach(p=>conflicts.push(`${p} 在 ${swapDateLabel(b.key)} 已请假`));
+  });
+  [dayA,dayB].forEach(d=>d.sort((x,y)=>ROLES.indexOf(x.role)-ROLES.indexOf(y.role)));
+  return {dayA,dayB,roles,conflicts:[...new Set(conflicts)]};
+}
+function setDay(key,day){ if(day && day.length) scheduleData[key]=day; else delete scheduleData[key]; }
+function swapWarnings(a,b,r){
+  const oldA=scheduleData[a.key], oldB=scheduleData[b.key];
+  setDay(a.key,r.dayA); setDay(b.key,r.dayB);       // 临时套用，算连续服侍
+  const runs=gridStreaks([a.key,b.key]).map(x=>`${x.name} 将连续服侍 ${x.weeks.length} 周`);
+  setDay(a.key,oldA); setDay(b.key,oldB);
+  return [...r.conflicts,...runs];
+}
+function decorateSwap(){
+  document.getElementById('swapSheet')?.remove();
+  const {body,overlay,inEditor}=swapCtx();
+  if(!inEditor) document.getElementById('meSortBtn')?.classList.toggle('active', !!meSwap);
+  overlay.classList.toggle('swapping', !!(meSwap&&meSwap.a&&meSwap.b));
+  if(!meSwap || !isAdmin) return;
+  const {mode,a,b}=meSwap;
+  const hint=!a ? (mode==='day'?'点第一个日期':'点第一个格子')
+    : !b ? (mode==='day'?`已选 ${swapDateLabel(a.key)}，再点另一个日期（可翻到其他月份）`:`已选 ${swapDateLabel(a.key)} ${a.role}，再点同一行的另一个日期`)
+    : '核对下面内容，点「确认交换」才会换';
+  const anchor=body.querySelector('.swap-card');   // 编辑排班页：放在交换卡下面
+  (anchor||body).insertAdjacentHTML(anchor?'afterend':'afterbegin',`<div class="swap-seg">${[['day','整天交换'],['role','只换某个岗位']]
+    .map(([m,t])=>`<button type="button" data-swapmode="${m}" class="${mode===m?'active':''}">${t}</button>`).join('')}</div>
+    <p class="swap-hint" role="status">${escapeHtml(hint)}</p>`);
+  [[a,'swap-a'],[b,'swap-b']].forEach(([p,cls])=>{
+    if(!p) return;
+    body.querySelectorAll(mode==='day'
+      ? `[data-week="${p.key}"],[data-key="${p.key}"]`
+      : `[data-key="${p.key}"][data-role="${ROLES.indexOf(p.role)}"]`).forEach(el=>el.classList.add(cls));
+  });
+  if(!a||!b) return;
+  const r=swappedDays(a,b), warns=swapWarnings(a,b,r);
+  const names=(k,role)=>(gridShift(k,role)?.persons||[]).join('、')||'空';
+  const side=(p,other,cls)=>`<div class="${cls}"><b>${swapDateLabel(p.key)}</b><small>${escapeHtml(mode==='day'
+    ? `换成 ${swapDateLabel(other.key)} 的名单` : `${names(p.key,p.role)} → ${names(other.key,p.role)}`)}</small></div>`;
+  const sheet=document.createElement('div');
+  sheet.id='swapSheet';
+  sheet.innerHTML=`<h3>${mode==='day'?'整天交换':'交换 · '+escapeHtml(a.role)}</h3>
+    <div class="swap-pair">${side(a,b,'swap-a')}<span aria-hidden="true">⇄</span>${side(b,a,'swap-b')}</div>
+    ${warns.length?`<div class="swap-warn">${warns.map(w=>`<div>⚠ ${escapeHtml(w)}</div>`).join('')}</div>`:''}
+    <div class="swap-actions"><button type="button" onclick="cancelSwap()">取消</button><button type="button" class="primary" onclick="confirmSwap()">确认交换</button></div>`;
+  overlay.appendChild(sheet);
+}
+function cancelSwap(){ meSwap={mode:meSwap.mode,a:null,b:null}; refreshSwap(); }
+async function syncSwap(okText){
+  refreshSwap(); render();
+  if(!initSupabaseClient()){ showToast(okText); return; }
+  try{ await syncRemoteField('schedule_data', scheduleData); showToast('☁️ '+okText+'，已同步到云端'); }
+  catch(e){ console.error('同步交换失败', e); showToast(okText+'，但云端同步失败'); }
+}
+async function confirmSwap(){
+  const {mode,a,b}=meSwap||{};
+  if(!isAdmin||!a||!b) return;
+  const r=swappedDays(a,b);
+  const before=[deepClone(scheduleData[a.key]||[]),deepClone(scheduleData[b.key]||[])];
+  setDay(a.key,r.dayA); setDay(b.key,r.dayB);
+  meUndo={keys:[a.key,b.key], before, after:JSON.stringify([scheduleData[a.key]||[],scheduleData[b.key]||[]])};
+  meSwap=null;
+  const label=`${swapDateLabel(a.key)} ⇄ ${swapDateLabel(b.key)}${mode==='role'?' '+a.role:''}`;
+  showUndoBar(`已交换 ${label}`);
+  await syncSwap(`已交换 ${label}`);
+}
+function showUndoBar(text){
+  document.getElementById('swapUndo')?.remove();
+  const bar=document.createElement('div');
+  bar.id='swapUndo'; bar.setAttribute('role','status');
+  bar.innerHTML=`<span>${escapeHtml(text)}</span><button type="button" onclick="undoSwap()">撤销</button>`;
+  document.body.appendChild(bar);
+  bar._t=setTimeout(()=>bar.remove(), 10000);
+}
+async function undoSwap(){
+  document.getElementById('swapUndo')?.remove();
+  const u=meUndo; meUndo=null;
+  if(!u||!isAdmin) return;
+  const now=JSON.stringify(u.keys.map(k=>scheduleData[k]||[]));
+  if(now!==u.after){ showToast('这两天之后又改过了，不能自动撤销'); return; }
+  u.keys.forEach((k,i)=>setDay(k,u.before[i]));
+  await syncSwap('已撤销交换');
+}

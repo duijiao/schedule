@@ -19,7 +19,7 @@
 <meta property="og:description" id="metaOgDescTag" content="敬拜排班表2.0与诗歌库">
 <meta property="og:image" id="metaOgImageTag" content="https://duijiao.github.io/schedule/1788092041022.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
-<link rel="stylesheet" href="styles.css?v=20261228grid3">
+<link rel="stylesheet" href="styles.css?v=20261229swap3">
 </head>
 <body class="app-loading">
 <div class="app-loader" id="appLoader" role="status" aria-label="页面加载中">
@@ -302,7 +302,7 @@ document.documentElement.style.setProperty('--sk-top', document.getElementById('
     <div class="drawer-title">名单管理</div>
     <div class="drawer-sub">修改后立即生效，轮流排班自动计算</div>
     <div class="role-section">
-      <div class="role-section-head"><div class="role-section-badge" style="background:#993C1D"><i class="ti ti-microphone" style="color:#fff"></i><span style="color:#fff">主理名单（轮流）</span></div></div>
+      <div class="role-section-head"><div class="role-section-badge" style="background:#993C1D"><i class="ti ti-microphone-2" style="color:#fff"></i><span style="color:#fff">主理名单（轮流）</span></div></div>
       <div class="people-grid" id="leaderChips"></div>
       <div class="add-person-row"><input class="add-person-input" id="leaderInput" placeholder="添加主理人员" onkeydown="if(event.key==='Enter')addRosterPerson('leader')"><button class="add-person-btn" onclick="addRosterPerson('leader')">添加</button></div>
       <div style="font-size:11px;color:#aaa;margin-top:8px;display:flex;align-items:center;gap:8px"><span>起始日期（第一位）：</span><input id="leaderBase" type="date" style="border:1px solid #e0e0e0;border-radius:6px;padding:3px 6px;font-size:12px;font-family:inherit" onchange="saveRosterBase('leader',this.value)"></div>
@@ -643,7 +643,7 @@ document.documentElement.style.setProperty('--sk-top', document.getElementById('
       <div id="monthlyEditorBody" onclick="onMonthGridClick(event)"></div>
       <div class="mp-tools" id="monthlyEditorCopyBar" style="display:none">
         <button type="button" onclick="meCopyFromLastMonth()"><i class="ti ti-copy"></i>复制上月</button>
-        <button type="button" id="meSortBtn" onclick="toggleMonthSort()"><i class="ti ti-arrows-sort"></i>对调顺序</button>
+        <button type="button" id="meSortBtn" onclick="toggleMonthSwap()"><i class="ti ti-arrows-exchange"></i>交换</button>
         <button type="button" class="danger" onclick="meClearMonth()"><i class="ti ti-trash"></i>清空本月</button>
       </div>
     </div>
@@ -1551,6 +1551,6 @@ document.documentElement.style.setProperty('--sk-top', document.getElementById('
 <script src="https://cdn.jsdelivr.net/npm/qrcode@1.4.4/build/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=20261228grid3"></script>
+<script src="app.js?v=20261229swap3"></script>
 </body>
 </html>
