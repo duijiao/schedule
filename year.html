@@ -1,8 +1,6 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex">
 <title>2026 敬拜年度回顾</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <style>
 :root{--ink:#4A2F22;--red:#B5532F;--paper:#F4EAD7;--card:#FFFCF5;--mute:#8E7766}
 *{box-sizing:border-box}body{margin:0;overflow-x:hidden;background:#E9DFCB;color:var(--ink);font-family:"Songti SC","Noto Serif SC",serif}
@@ -59,7 +57,12 @@ button[hidden]{display:none}button:disabled{cursor:default}
 #wall{width:100%;max-height:340px;overflow-y:auto}
 .slots{display:grid;grid-template-columns:repeat(3,70px);gap:4px}.slots i{height:70px;border-radius:6px;background:linear-gradient(160deg,#E99A5B,#6E2E24)}.slots .empty{background:#FFF3DC;border:2px dashed var(--red);color:var(--red);font-style:normal;font-size:30px;text-align:center;line-height:66px}
 .note2{font-size:12px;line-height:1.7;opacity:.85}
-</style></head><body><div id="intro"><div class="stage"><div class="k2">敬拜赞美 · 2026</div><h2>这一年，我们一同敬拜</h2><div class="glow"></div><button class="gap" aria-label="进入我的回顾" disabled>我的<br>回顾</button><div class="foot">点亮右下角这一格<small>缺的这一块，是你</small></div></div><button class="skip">跳过</button></div>
+#intro .loading{position:absolute;left:0;top:0;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;font-size:14px;color:var(--mute);pointer-events:none}
+.lcross{display:grid;grid-template-columns:repeat(3,22px);grid-auto-rows:22px;gap:3px}
+.lcross i{background:var(--red);border-radius:4px;animation:lit 1.2s ease-in-out infinite alternate}
+.lcross i:nth-child(1){grid-area:1/2}.lcross i:nth-child(2){grid-area:2/1;animation-delay:.2s}.lcross i:nth-child(3){grid-area:2/2;animation-delay:.3s}.lcross i:nth-child(4){grid-area:2/3;animation-delay:.4s}.lcross i:nth-child(5){grid-area:3/2;animation-delay:.5s}.lcross i:nth-child(6){grid-area:4/2;animation-delay:.6s}
+@keyframes lit{from{opacity:.2;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
+</style></head><body><div id="intro"><div class="stage"><div class="k2">敬拜赞美 · 2026</div><h2>这一年，我们一同敬拜</h2><div class="glow"></div><button class="gap" aria-label="进入我的回顾" disabled>我的<br>回顾</button><div class="foot">点亮右下角这一格<small>缺的这一块，是你</small></div></div><div class="loading" role="status"><div class="lcross"><i></i><i></i><i></i><i></i><i></i><i></i></div><p>正在翻开相册… <b>0%</b></p></div><button class="skip">跳过</button></div>
 <div id="bar"></div><main id="app"><section class="c"><p>正在翻开手账…</p></section></main>
 <script>
 // ===== 开场动画：照片汇聚成十字架，右下角那一格进入个人回顾 =====
@@ -86,7 +89,11 @@ const S=55,X=30,Y=150,cells=[];
 for(let r=0;r<9;r++)for(let k=0;k<6;k++) if((k==2||k==3||r==2||r==3)&&!(k==3&&r==8)) cells.push([X+k*S,Y+r*S]);
 const N=cells.length;
 const tiles=cells.map((_,i)=>{const d=document.createElement('div');d.className='ph';d.innerHTML=art(i);stage.insertBefore(d,gap);return d});
-Promise.all(cells.map((_,i)=>new Promise(res=>{const im=new Image();im.alt='';im.onload=()=>res(im.src);im.onerror=()=>res(null);im.src=`photos/${i+1}.jpg`}))).then(r=>{
+const loading=box.querySelector('.loading'); let got=0;
+const photos=Promise.all(cells.map((_,i)=>new Promise(res=>{
+  const im=new Image(), end=v=>{loading.querySelector('b').textContent=Math.round(++got/N*100)+'%'; res(v)};
+  im.onload=()=>end(im.src); im.onerror=()=>end(null); im.src=`photos/${i+1}.jpg`;
+}))).then(r=>{
   const have=r.filter(Boolean); if(have.length) tiles.forEach((d,i)=>d.innerHTML=`<img src="${r[i]||have[i%have.length]}" alt="">`);
 });
 
@@ -114,8 +121,11 @@ function frame(now){
   const t=done?END:Math.min(END,(now-start)/1000); draw(t);
   if(t<END) requestAnimationFrame(frame); else skip.hidden=true;
 }
-draw(0); requestAnimationFrame(frame);
-skip.onclick=()=>{done=true; draw(END); skip.hidden=true};
+draw(0);
+let begun=false;
+function begin(){ if(begun) return; begun=true; loading.remove(); requestAnimationFrame(frame); }
+photos.then(begin); setTimeout(begin,15000);
+skip.onclick=()=>{done=true; begin(); draw(END); skip.hidden=true};
 // 从按钮的位置展开一张纸，盖住开场后进入
 function enter(btn,then){
   gap.disabled=true;
@@ -130,6 +140,8 @@ function enter(btn,then){
 gap.onclick=()=>enter(gap);
 })();
 </script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script>
 const URL_='https://citorcvisrfqkflwortx.supabase.co', KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNpdG9yY3Zpc3JmcWtmbHdvcnR4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE4OTk4NjQsImV4cCI6MjA5NzQ3NTg2NH0.I1G-oO1T3wfWJ5GcmYejT6Y0x2wAJ0xXRQsIcPVPjos', YEAR=2026, SINCE=YEAR+'-06-01';
 const NOTE='<p class="mute note2">统计说明：按排班网站上线后的记录计算，即今年 6 月至本周。同一天担任多个岗位，总次数算 1 次</p>';
