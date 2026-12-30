@@ -109,11 +109,16 @@ function applyPersonAliases(){
   const lib=rotationConfig?.peopleByRole||{};
   Object.keys(lib).forEach(role=>{ lib[role]=canonNames(lib[role]); });
   // 轮流名单按顺序排班，只改名字，不去重，避免打乱轮次
-  ['leader','prayer'].forEach(k=>{ const c=rotationConfig?.[k]; if(Array.isArray(c?.list)) c.list=c.list.map(canonName); });
+  ['leader','prayer'].forEach(k=>{ const c=rotationConfig?.[k]; if(Array.isArray(c?.list)) c.list=c.list.map(canonName); Object.keys(c?.overrides||{}).forEach(d=>{ c.overrides[d]=canonName(c.overrides[d]); }); });
   Object.keys(sermonByDate||{}).forEach(k=>{ sermonByDate[k]=canonName(sermonByDate[k]); });
 }
 
 function getRotationPerson(cfg, key) {
+  // 单周替换：只影响这一天，轮流顺序照旧
+  return cfg.overrides?.[key] || getRotationDefault(cfg, key);
+}
+
+function getRotationDefault(cfg, key) {
   const base = new Date(cfg.base + 'T00:00:00');
   const cur  = new Date(key + 'T00:00:00');
   const week = Math.round((cur - base) / (7 * 24 * 60 * 60 * 1000));
@@ -1864,7 +1869,7 @@ function renderNotice(key){
   scheduleActionsEl = scheduleActionsEl || document.getElementById('scheduleActions'); // 重绘前先留住按钮
   sec.innerHTML=`
     <div class="ws-head"><div class="ws-title"><div class="schedule-section-label">${title}</div><small class="ws-sub">${d.getMonth()+1}月${d.getDate()}日 ${getDateNavLabel(d)}</small></div></div>
-    <div class="ws-cards ${viewMode==='card'?'v-card':'v-list'}${headerCollapsed?'':' open'}">
+    <div class="ws-cards ${viewMode==='card'||!headerCollapsed?'v-card':'v-list'}${headerCollapsed?'':' open'}">
       ${card('主理',data.leader,'ti-microphone-2','leader')}
       ${card('证道',data.sermon,'ti-book','sermon')}
       ${card('祷告',data.prayer,'ti-pray','prayer')}
@@ -4718,21 +4723,24 @@ function gridStreaks(keys){
   return runs.sort((x,y)=>y.weeks.length-x.weeks.length);
 }
 let gridStreakOpen=false;
+// 连续服侍提醒：默认只占一行，点开后每人一行
+function streakHeadHtml(names, open){
+  return `<button type="button" class="streak-head" data-more="1" aria-expanded="${open}"><i class="ti ti-alert-triangle"></i><b>${names.length} 人连续服侍</b><span>${open?'':escapeHtml(names.join('、'))}</span><i class="ti ti-chevron-${open?'up':'down'}"></i></button>`;
+}
 function gridStreakHtml(runs, keys){
   if(!runs.length) return '';
-  const folded=runs.length>2 && !gridStreakOpen;
-  const rows=(folded?runs.slice(0,2):runs).map(r=>{
+  const names=[...new Set(runs.map(r=>r.name))];
+  const rows=!gridStreakOpen ? '' : runs.map(r=>{
     const chips=r.weeks.map(w=>{
       const d=weekEditorDate(w.key), inMonth=keys.includes(w.key);
-      const text=`${inMonth?'':`${d.getMonth()+1}月`}${d.getDate()}日 ${escapeHtml(w.roles.join('、'))}`;
+      const text=`${inMonth?'':`${d.getMonth()+1}月`}${d.getDate()}日`;
+      const tip=escapeHtml(w.roles.join('、'));
       const ri=ROLES.indexOf(w.roles[0]);
-      return inMonth&&ri>=0 ? `<button type="button" data-key="${w.key}" data-role="${ri}">${text}</button>` : `<em>${text}</em>`;
+      return inMonth&&ri>=0 ? `<button type="button" data-key="${w.key}" data-role="${ri}" title="${tip}" aria-label="${text} ${tip}">${text}</button>` : `<em title="${tip}">${text}</em>`;
     }).join('');
-    return `<div class="wg-streak-row"><div><b>${escapeHtml(r.name)}</b><span>连续 ${r.weeks.length} 周</span></div><div class="wg-streak-path">${chips}</div></div>`;
+    return `<div class="streak-row"><b>${escapeHtml(r.name)}</b><span>${r.weeks.length} 周</span><div class="streak-path">${chips}</div></div>`;
   }).join('');
-  const names=new Set(runs.map(r=>r.name)).size;
-  return `<div class="wg-streak" role="status"><div class="wg-streak-title"><i class="ti ti-alert-triangle"></i>${names} 人连续服侍 ${STREAK_LIMIT} 周或以上</div>${rows}
-    ${runs.length>2?`<button type="button" class="wg-streak-more" data-more="1">${folded?`展开全部 ${runs.length} 条`:'收起'}</button>`:''}</div>`;
+  return `<div class="wg-streak" role="status">${streakHeadHtml(names, gridStreakOpen)}${rows}</div>`;
 }
 function gridTableHtml(editable, sorting){
   const keys=gridDates();
@@ -4978,21 +4986,17 @@ function renderStreakBar(lookup){
   bar.hidden=!list.length;
   if(!list.length){ bar.innerHTML=''; return; }
   const base=weekEditorDate();
-  const step=(d,roles,now)=>`<em class="${now?'now':''}">${d.getMonth()===base.getMonth()?'':`${d.getMonth()+1}月`}${d.getDate()}日 ${escapeHtml(roles.join('、'))}</em>`;
-  const folded=list.length>3 && !weekEditor.streakOpen;
-  const rows=(folded?list.slice(0,3):list).map(x=>{
+  const step=(d,roles,now)=>`<em class="${now?'now':''}" title="${escapeHtml(roles.join('、'))}">${d.getMonth()===base.getMonth()?'':`${d.getMonth()+1}月`}${d.getDate()}日</em>`;
+  const open=!!weekEditor.streakOpen;
+  const rows=!open ? '' : list.map(x=>{
     let weeks=[...x.before.map(w=>step(w.date,w.roles)), step(base,selectedRolesOf(x.name),true), ...x.after.map(w=>step(w.date,w.roles))];
     if(weeks.length>4){ // 连得太长时只显示当前周附近几周
       const from=Math.max(0,Math.min(x.before.length-2,weeks.length-4));
       weeks=weeks.slice(from,from+4);
     }
-    return `<div class="we-streak-row">
-      <div class="we-streak-info"><div><b>${escapeHtml(x.name)}</b><span>连续 ${x.total} 周</span></div><div class="we-streak-path">${weeks.join('')}</div></div>
-      <button type="button" data-unpick="${escapeHtml(x.name)}" aria-label="本周移除 ${escapeHtml(x.name)}">移除</button>
-    </div>`;
+    return `<div class="streak-row"><b>${escapeHtml(x.name)}</b><span>${x.total} 周</span><div class="streak-path">${weeks.join('')}</div><button type="button" class="streak-unpick" data-unpick="${escapeHtml(x.name)}" aria-label="本周移除 ${escapeHtml(x.name)}">移除</button></div>`;
   }).join('');
-  const more=list.length>3?`<button type="button" class="we-streak-more" data-more>${folded?`展开全部 ${list.length} 人`:'收起'}</button>`:'';
-  bar.innerHTML=`<div class="we-streak-title"><i class="ti ti-alert-triangle"></i>${list.length} 人连续服侍 ${STREAK_LIMIT} 周${list.some(x=>x.total>STREAK_LIMIT)?'以上':''}</div>${rows}${more}`;
+  bar.innerHTML=streakHeadHtml(list.map(x=>x.name), open)+rows;
 }
 function onStreakClick(e){
   const btn=e.target.closest('button'); if(!btn) return;
@@ -5919,6 +5923,7 @@ function renderRosterChips(type){
       <button onclick="removeRosterPerson('${type}',${i})" style="background:none;border:none;cursor:pointer;color:#bbb;font-size:13px;padding:0 2px;line-height:1">×</button>
     </div>`
   ).join('');
+  renderRotationWeeks(type);
 }
 
 function startEditRosterPerson(type, idx){
@@ -5964,6 +5969,7 @@ function removeRosterPerson(type, idx){
 
 function saveRosterBase(type, val){
   if(val) rotationConfig[type].base = val;
+  renderRotationWeeks(type);
 }
 
 function renderSermonMonthUI(){
@@ -7609,10 +7615,12 @@ function normalizeRotationConfig(raw) {
     leader: {
       base: next?.leader?.base || '',
       list: Array.isArray(next?.leader?.list) ? next.leader.list : [],
+      overrides: { ...(next?.leader?.overrides || {}) },
     },
     prayer: {
       base: next?.prayer?.base || '',
       list: Array.isArray(next?.prayer?.list) ? next.prayer.list : [],
+      overrides: { ...(next?.prayer?.overrides || {}) },
     },
     peopleByRole: normalizePeopleByRole(next?.peopleByRole || next?.people_by_role),
     removedPeople: removedNorm,
@@ -9129,3 +9137,42 @@ function syncNewYearStack(){
   }, true);
   syncNewYearStack();
 })();
+
+// ── 本月轮值：可单独替换某一周，后面照原顺序轮 ──
+function renderRotationWeeks(type){
+  const cfg = rotationConfig[type];
+  const chips = document.getElementById(type+'Chips');
+  if(!chips) return;
+  let box = document.getElementById(type+'Weeks');
+  if(!box){
+    box = document.createElement('div'); box.id = type+'Weeks';
+    box.style.cssText = 'margin-top:12px;display:flex;flex-direction:column;gap:6px';
+    chips.parentElement.appendChild(box);
+  }
+  if(!cfg.base || !cfg.list.length){ box.innerHTML = ''; return; }
+  const d = selectedSunday || new Date();
+  box.innerHTML = `<div style="font-size:12px;color:#888">${d.getMonth()+1}月轮值（换人只改当周，之后照常轮）</div>` +
+    getSundaysOfMonth(d.getFullYear(), d.getMonth()).map(day => {
+      const key = toKey(day), auto = getRotationDefault(cfg, key), now = cfg.overrides?.[key];
+      const names = [...new Set([...cfg.list, ...(now ? [now] : [])])].filter(n => n !== auto);
+      const opt = (v, text) => `<option value="${escapeHtml(v)}"${v === (now || '') ? ' selected' : ''}>${escapeHtml(text)}</option>`;
+      return `<label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#555">
+        <span style="width:56px">${day.getMonth()+1}/${day.getDate()}</span>
+        <select onchange="setRotationOverride('${type}','${key}',this.value)" style="flex:1;padding:7px 10px;border-radius:10px;font-family:inherit;font-size:13px;background:${now ? '#FFF4E5' : '#fff'};border:1.5px solid ${now ? '#E8A33D' : 'rgba(0,0,0,.1)'}">
+          ${opt('', auto + '（轮到）')}${names.map(n => opt(n, '换成 ' + n)).join('')}<option value="__other">其他人…</option>
+        </select></label>`;
+    }).join('');
+}
+
+async function setRotationOverride(type, key, value){
+  const cfg = rotationConfig[type];
+  if(value === '__other') value = (prompt('这一周换成谁？') || '').trim() || (cfg.overrides?.[key] || '');
+  cfg.overrides = cfg.overrides || {};
+  if(value && canonName(value) !== getRotationDefault(cfg, key)) cfg.overrides[key] = canonName(value);
+  else delete cfg.overrides[key];
+  renderRotationWeeks(type);
+  render();
+  if(!initSupabaseClient()) return;
+  try { await syncRemoteField('rotation_config', rotationConfig); showToast('☁️ 轮值已同步到云端'); }
+  catch(e){ console.error('同步轮值失败', e); showToast('已改动，但云端同步失败'); }
+}
