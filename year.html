@@ -1,0 +1,298 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex">
+<title>2026 敬拜年度回顾</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<style>
+:root{--ink:#4A2F22;--red:#B5532F;--paper:#F4EAD7;--card:#FFFCF5;--mute:#8E7766}
+*{box-sizing:border-box}body{margin:0;overflow-x:hidden;background:#E9DFCB;color:var(--ink);font-family:"Songti SC","Noto Serif SC",serif}
+section{max-width:460px;margin:0 auto;padding:56px 26px;display:flex;flex-direction:column;justify-content:center;gap:14px}
+#app{max-width:460px;margin:0 auto;background:repeating-linear-gradient(var(--paper) 0 31px,#E4D6BD 31px 32px);padding-bottom:30vh}
+section:first-child{min-height:88vh;min-height:88dvh}
+/* --p 随手指位置从 0 到 1，--d 是元素离屏幕中线的距离 */
+.fx{--p:1;--d:0;opacity:var(--p);transform:translate3d(0,calc((1 - var(--p)) * 48px),0)}
+.fx.card:nth-of-type(odd){transform:translate3d(calc((1 - var(--p)) * -70px),0,0)}
+.fx.card:nth-of-type(even){transform:translate3d(calc((1 - var(--p)) * 70px),0,0)}
+.fx.note:nth-of-type(odd){transform:translate3d(calc((1 - var(--p)) * -90px),0,0) rotate(calc(-1deg - (1 - var(--p)) * 7deg))}
+.fx.note:nth-of-type(even){transform:translate3d(calc((1 - var(--p)) * 90px),0,0) rotate(calc(1deg + (1 - var(--p)) * 7deg))}
+.fx.huge{transform:translate3d(0,calc(var(--d) * 34px),0) scale(calc(.7 + var(--p) * .3))}
+.fx.stamp{transform:rotate(calc(-8deg - (1 - var(--p)) * 150deg)) scale(calc(1.7 - var(--p) * .7))}
+.fx.months i{transform-origin:bottom;transform:scaleY(var(--p))}
+@media (prefers-reduced-motion:reduce){.fx,.fx *{opacity:1!important;transform:none!important}}
+#bar{height:3px;background:#D5C6AE;position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:min(420px,90%);border-radius:3px;z-index:5}#bar i{display:block;height:100%;background:var(--red);border-radius:3px;transform-origin:left;transform:scaleX(0)}
+.k{color:var(--red);letter-spacing:.3em;font-size:13px;font-weight:700}h1,h2,p{margin:0}h2{font-size:25px;line-height:1.5}.c{text-align:center;align-items:center}
+.huge{font-size:92px;font-weight:900;color:var(--red);line-height:1.1}.mute{color:var(--mute);font-size:14px;line-height:1.8}
+.card{background:var(--card);border-radius:16px;padding:14px 16px;box-shadow:0 3px 10px rgba(90,60,30,.08)}
+.line{display:flex;justify-content:space-between;gap:10px}.line b{color:var(--red)}
+button,.btn{font:inherit;font-weight:700;border:0;border-radius:99px;background:var(--red);color:#fff;padding:13px 24px;cursor:pointer;text-decoration:none;text-align:center}
+.chip{background:var(--card);color:var(--ink);border:1px solid #E0CFAF;padding:7px 14px;font-weight:400;font-size:14px}.chip.on{background:var(--red);color:#fff}
+.wrap{display:flex;flex-wrap:wrap;gap:8px}.mid{justify-content:center;align-items:baseline}
+.months{display:flex;gap:5px;align-items:flex-end;height:100px}.months div{flex:1;text-align:center;font-size:11px}.months i{display:block;background:var(--red);border-radius:4px}
+.stamp{width:210px;height:210px;border-radius:50%;border:5px double var(--red);color:var(--red);display:flex;flex-direction:column;align-items:center;justify-content:center;transform:rotate(-8deg)}.stamp b{font-size:34px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center}.grid b{display:block;font-size:34px;color:var(--red)}
+.note{transform:rotate(-1deg);line-height:1.8}.note:nth-of-type(even){transform:rotate(1deg)}.note small{display:block;text-align:right;color:var(--mute)}
+textarea{font:inherit;width:100%;min-height:110px;border:0;border-radius:14px;padding:14px;background:var(--card);color:var(--ink)}
+#share{background:var(--card);border:2px solid var(--red);border-radius:20px;padding:24px;width:100%;text-align:center}
+/* 开场动画 */
+html.locked,html.locked body{overflow:hidden}
+#intro{position:fixed;inset:0;z-index:20;background:radial-gradient(ellipse 66% 40% at 50% 46%,#FFF8E8,#FFF8E800),repeating-linear-gradient(#F4EAD7 0 31px,#E4D6BD 31px 32px);color:var(--ink);overflow:hidden;touch-action:none}
+#intro .stage{position:absolute;left:50%;top:50%;width:390px;height:844px}
+#intro .stage>*{position:absolute}
+#intro .k2{left:0;top:62px;width:100%;text-align:center;font-size:13px;letter-spacing:.3em;color:var(--red);z-index:2}
+#intro h2{left:0;top:90px;width:100%;text-align:center;font-size:27px;z-index:2;opacity:0}
+#intro .glow{left:-60px;top:120px;width:510px;height:510px;background:radial-gradient(closest-side,#F6C56B55,transparent);opacity:0}
+#intro .ph{border:0 solid #FFFCF5;border-radius:3px;overflow:hidden;box-shadow:0 4px 12px #5A3C1E55;opacity:0}
+#intro .ph svg,#intro .ph img{display:block;width:100%;height:100%;object-fit:cover}
+#intro .gap{left:196px;top:591px;width:53px;height:53px;padding:0;border-radius:4px;background:#FFF3DC;color:var(--red);font-size:14px;line-height:1.3;opacity:0;z-index:3}
+#intro .gap.pulse{animation:pulse 1.3s ease-in-out infinite alternate}
+@keyframes pulse{from{box-shadow:0 0 0 2px var(--red),0 0 10px 3px #FFC45C}to{box-shadow:0 0 0 2px var(--red),0 0 30px 10px #FFC45C}}
+#intro .foot{left:0;top:690px;width:100%;text-align:center;font-size:15px;line-height:2;opacity:0}
+#intro .foot small{display:block;font-size:12px;color:var(--mute)}
+#intro .skip{position:absolute;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));background:#4A2F2214;color:var(--ink);font-size:13px;font-weight:400;padding:8px 18px}
+.cover{position:fixed;z-index:21;background:#F4EAD7;box-shadow:0 0 30px #FFD58A;pointer-events:none}
+#intro .guest{display:block;margin:12px auto 0;background:var(--card);color:var(--red);border:1.5px solid var(--red);font-size:14px;line-height:1.4;padding:9px 22px}
+#intro .foot{top:682px}
+input:not([type=checkbox]){font:inherit;width:100%;border:0;border-radius:14px;padding:14px;background:var(--card);color:var(--ink)}
+button[hidden]{display:none}button:disabled{cursor:default}
+#gift{width:100%;background:var(--card);border:2px solid var(--red);border-radius:18px;padding:30px 18px;text-align:center;line-height:1.9}
+#gift hr{border:0;border-top:1px dashed #E0CFAF;margin:18px 0}
+#wall{width:100%;max-height:340px;overflow-y:auto}
+.slots{display:grid;grid-template-columns:repeat(3,70px);gap:4px}.slots i{height:70px;border-radius:6px;background:linear-gradient(160deg,#E99A5B,#6E2E24)}.slots .empty{background:#FFF3DC;border:2px dashed var(--red);color:var(--red);font-style:normal;font-size:30px;text-align:center;line-height:66px}
+.note2{font-size:12px;line-height:1.7;opacity:.85}
+</style></head><body><div id="intro"><div class="stage"><div class="k2">敬拜赞美 · 2026</div><h2>这一年，我们一同敬拜</h2><div class="glow"></div><button class="gap" aria-label="进入我的回顾" disabled>我的<br>回顾</button><div class="foot">点亮右下角这一格<small>缺的这一块，是你</small></div></div><button class="skip">跳过</button></div>
+<div id="bar"></div><main id="app"><section class="c"><p>正在翻开手账…</p></section></main>
+<script>
+// ===== 开场动画：照片汇聚成十字架，右下角那一格进入个人回顾 =====
+// 照片放在 photos/1.jpg … photos/25.jpg；缺的会重复使用已有照片，一张都没有就显示占位图
+(()=>{
+const q=new URLSearchParams(location.search), box=document.getElementById('intro');
+if(q.has('guest')){ box.remove(); return; }
+document.documentElement.classList.add('locked');
+const stage=box.querySelector('.stage'), gap=box.querySelector('.gap'), glow=box.querySelector('.glow'), title=box.querySelector('h2'), foot=box.querySelector('.foot'), skip=box.querySelector('.skip');
+if(!(q.get('name')&&q.get('key'))){ gap.innerHTML='进来<br>看看'; gap.setAttribute('aria-label','进来看看'); }
+const F='#2A1710', c=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}"/>`, l=(d,w)=>`<path d="${d}" fill="none" stroke="${F}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const man=(x,y,s,up)=>c(x,y,9*s)+`<path d="M${x-17*s} 104Q${x-16*s} ${y+12*s} ${x} ${y+12*s}Q${x+16*s} ${y+12*s} ${x+17*s} 104Z"/>`+(up?l(`M${x-11*s} ${y+22*s}L${x-22*s} ${y-12*s}M${x+11*s} ${y+22*s}L${x+22*s} ${y-12*s}`,7*s):'');
+const ART=[man(50,44,1.4,true), man(44,38,1.3)+l('M62 58L58 104',3)+c(62,54,6),
+  man(46,34,1.2)+'<g transform="rotate(-28 56 74)" fill="#8a4a2a"><ellipse cx="42" cy="76" rx="17" ry="14"/><rect x="54" y="72" width="44" height="7"/></g>',
+  man(22,56,.9,true)+man(78,56,.9,true)+man(50,46,1.1),
+  l('M34 104V62L28 34M34 62L40 30M34 62L48 36M68 104V66L60 42M68 66L72 36M68 66L82 46',7),
+  '<path d="M50 38Q30 26 8 34V74Q30 66 50 78Q70 66 92 74V34Q70 26 50 38Z" fill="#FFF3DC"/>'+l('M50 40V76M18 46H40M18 56H40M60 46H82M60 56H82',2),
+  [14,38,62,86].map((x,i)=>man(x,50+i%2*8,.85)).join('')];
+const BG=[['#F6C56B','#B5532F'],['#E99A5B','#6E2E24'],['#F2DDB0','#C07A3E'],['#D9785A','#4A2334'],['#C9A36A','#5B3A22'],['#F0B27A','#8E3B2E']];
+const art=i=>{const [a,b]=BG[(i*5+1)%BG.length];return `<svg viewBox="0 0 100 100"><radialGradient id="ig${i}" cx="${30+i*17%45}%" cy="22%" r="90%"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient><rect width="100" height="100" fill="url(#ig${i})"/><g fill="${F}">${ART[(i*3)%ART.length]}</g></svg>`};
+
+// 十字架：6 列 × 9 行，竖条宽 2 格，右下角那格留空
+const S=55,X=30,Y=150,cells=[];
+for(let r=0;r<9;r++)for(let k=0;k<6;k++) if((k==2||k==3||r==2||r==3)&&!(k==3&&r==8)) cells.push([X+k*S,Y+r*S]);
+const N=cells.length;
+const tiles=cells.map((_,i)=>{const d=document.createElement('div');d.className='ph';d.innerHTML=art(i);stage.insertBefore(d,gap);return d});
+Promise.all(cells.map((_,i)=>new Promise(res=>{const im=new Image();im.alt='';im.onload=()=>res(im.src);im.onerror=()=>res(null);im.src=`photos/${i+1}.jpg`}))).then(r=>{
+  const have=r.filter(Boolean); if(have.length) tiles.forEach((d,i)=>d.innerHTML=`<img src="${r[i]||have[i%have.length]}" alt="">`);
+});
+
+const rnd=i=>{const v=Math.sin(i*91.7+3)*43758.5;return v-Math.floor(v)};
+const clamp=v=>Math.max(0,Math.min(1,v)), ease=v=>v<.5?4*v*v*v:1-Math.pow(-2*v+2,3)/2, mix=(a,b,p)=>a+(b-a)*p;
+const END=7.6;
+function draw(t){
+  tiles.forEach((d,i)=>{
+    const born=i<6?i*.45:2.7+(i-6)*(1.5/(N-6)), a=ease(clamp((t-born)/.4)), m=ease(clamp((t-4.2-rnd(i)*.5)/1.7));
+    const w=210-rnd(i+9)*40, W=mix(w,S-2,m), cx=195+(rnd(i+1)-.5)*170, cy=420+(rnd(i+2)-.5)*330;
+    Object.assign(d.style,{left:mix(cx-w/2,cells[i][0]+1,m)+'px',top:mix(cy-w/2,cells[i][1]+1,m)+(1-a)*60+'px',width:W+'px',height:W+'px',opacity:a,borderWidth:mix(7,0,m)+'px',transform:`rotate(${(rnd(i+3)-.5)*24*(1-m)}deg) scale(${mix(1.25,1,a)})`});
+  });
+  title.style.opacity=clamp((t-5.6)/.6);
+  glow.style.opacity=gap.style.opacity=clamp((t-6.3)/.6);
+  foot.style.opacity=clamp((t-7)/.6);
+  const ready=t>=6.6; gap.disabled=!ready; gap.classList.toggle('pulse',ready);
+}
+// 按屏幕大小整体缩放，任何手机都能完整显示
+const fit=()=>stage.style.transform=`translate(-50%,-50%) scale(${Math.min(innerWidth/390,innerHeight/844)})`;
+addEventListener('resize',fit); fit();
+let start=null, done=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function frame(now){
+  if(!box.isConnected) return;
+  if(start===null) start=now;
+  const t=done?END:Math.min(END,(now-start)/1000); draw(t);
+  if(t<END) requestAnimationFrame(frame); else skip.hidden=true;
+}
+draw(0); requestAnimationFrame(frame);
+skip.onclick=()=>{done=true; draw(END); skip.hidden=true};
+// 从按钮的位置展开一张纸，盖住开场后进入
+function enter(btn,then){
+  gap.disabled=true;
+  const r=btn.getBoundingClientRect(), cover=document.createElement('div'); cover.className='cover'; document.body.appendChild(cover);
+  const grow=cover.animate([{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'},{left:0,top:0,width:'100%',height:'100%'}],{duration:800,easing:'cubic-bezier(.65,0,.35,1)',fill:'forwards'});
+  grow.onfinish=async()=>{
+    if(then) await then();
+    box.remove(); removeEventListener('resize',fit); document.documentElement.classList.remove('locked'); scrollTo(0,0); dispatchEvent(new Event('resize'));
+    cover.animate([{opacity:1},{opacity:0}],{duration:500,fill:'forwards'}).onfinish=()=>cover.remove();
+  };
+}
+gap.onclick=()=>enter(gap);
+})();
+</script>
+<script>
+const URL_='https://citorcvisrfqkflwortx.supabase.co', KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNpdG9yY3Zpc3JmcWtmbHdvcnR4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE4OTk4NjQsImV4cCI6MjA5NzQ3NTg2NH0.I1G-oO1T3wfWJ5GcmYejT6Y0x2wAJ0xXRQsIcPVPjos', YEAR=2026, SINCE=YEAR+'-06-01';
+const NOTE='<p class="mute note2">统计说明：按排班网站上线后的记录计算，即今年 6 月至本周。同一天担任多个岗位，总次数算 1 次</p>';
+const SONGLIB='https://duijiao.github.io/songlib/';
+const VERSES=[['你以恩典为年岁的冠冕；你的路径都滴下脂油。','诗篇 65:11'],['但那等候耶和华的必从新得力。','以赛亚书 40:31'],['你出你入，耶和华要保护你，从今时直到永远。','诗篇 121:8'],['愿耶和华赐福给你，保护你。','民数记 6:24']];
+const WORDS=['恩典','爱','敬拜','祝福','耶和华','一生','荣耀','道路','喜乐','平安','感谢','赞美','主','神','心','光','盼望'];
+const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const md=k=>+k.slice(5,7)+'月'+ +k.slice(8)+'日';
+const rank=m=>Object.entries(m).sort((a,b)=>b[1]-a[1]);
+const add=(m,k)=>m[k]=(m[k]||0)+1;
+let db, days=[], KEY_='';
+const here=s=>(s.persons||[]).filter(p=>!(s.leavePersons||[]).includes(p));
+async function load(){
+  db=supabase.createClient(URL_,KEY);
+  const {data,error}=await db.from('church_app_state').select('schedule_data,song_data').eq('id',1).single();
+  if(error) throw error;
+  const t=new Date(), today=[t.getFullYear(),String(t.getMonth()+1).padStart(2,'0'),String(t.getDate()).padStart(2,'0')].join('-');
+  days=Object.keys(data.schedule_data||{}).filter(k=>k>=SINCE&&k.startsWith(YEAR+'-')&&k<=today).sort().map(k=>({k,
+    shifts:data.schedule_data[k], songs:((data.song_data||{})[k]||[]).map(s=>(s.title||'').trim()).filter(Boolean)}))
+    .filter(d=>d.shifts.some(s=>here(s).length));
+}
+const everyone=()=>[...new Set(days.flatMap(d=>d.shifts.flatMap(here)))].sort((a,b)=>a.localeCompare(b,'zh'));
+function stats(name){
+  const me={days:[],roles:{},mates:{},songs:{},list:[],months:Array(12).fill(0),first:{}};
+  days.forEach(d=>{
+    const mine=d.shifts.filter(s=>here(s).includes(name)).map(s=>s.role); if(!mine.length) return;
+    me.days.push({...d,mine}); me.months[+d.k.slice(5,7)-1]++;
+    mine.forEach(r=>{add(me.roles,r); me.first[r]=me.first[r]||d.k});
+    new Set(d.shifts.flatMap(here)).forEach(p=>p!==name&&add(me.mates,p));
+    d.songs.forEach(t=>{add(me.songs,t); me.list.push({t,k:d.k,r:mine[0]})});
+  });
+  return me;
+}
+const page=(html,cls='')=>`<section class="${cls}">${html}</section>`;
+const k=t=>`<div class="k">${t}</div>`;
+function render(name){
+  const m=stats(name), roles=rank(m.roles), songs=rank(m.songs), mates=rank(m.mates), titles=Object.keys(m.songs), P=[];
+  if(!m.days.length){ $('#app').innerHTML=page(`<h2>没有找到「${esc(name)}」${YEAR} 年的服侍记录</h2><a class="btn" href="?guest">进来看看</a>`,'c'); return; }
+  P.push(page(`${k('敬拜赞美 · 年度回顾')}<div class="huge">${YEAR}</div><h1>${esc(name)}的<br>这一年</h1><p class="mute">每一次开口，都蒙记念<br>向上滑动</p>`,'c'));
+  const max=Math.max(...m.months);
+  P.push(page(`${k('这一年')}<h2>你站在敬拜台上</h2><div class="huge">${m.days.length}</div><h2>个主日${titles.length?`，和大家唱了 ${titles.length} 首诗歌`:''}</h2><div class="months">${m.months.map((n,i)=>i<5?'':`<div><i style="height:${n/max*80}px"></i>${i+1}月</div>`).join('')}</div>${NOTE}`));
+  if(songs.length){
+    const [first,last]=[m.list[0],m.list[m.list.length-1]];
+    P.push(page(`${k('你的年度诗歌')}<h2>《${esc(songs[0][0])}》</h2><p class="mute">这一年，它陪你敬拜了 ${songs[0][1]} 次</p>${songs.slice(0,5).map(([t,n],i)=>`<div class="card line"><span>${i+1}　${esc(t)}</span><b>${n} 次</b></div>`).join('')}<a class="btn" href="${SONGLIB}">去诗歌库听一听</a>`));
+    P.push(page(`${k('从第一首到最后一首')}${[[first,'你的这一年从这里开始'],[last,'用它为这一年作结']].map(([s,n])=>`<div class="card"><p class="mute">${md(s.k)} · ${esc(s.r)}</p><h2>《${esc(s.t)}》</h2><p class="mute">${n}</p></div>`).join('<div class="c">⋮</div>')}`));
+  }
+  if(mates.length) P.push(page(`${k('同工的脚踪')}<h2>和你一起敬拜最多的是<br>${esc(mates[0][0])}</h2><p class="mute">同台 ${mates[0][1]} 个主日</p><div class="wrap">${mates.slice(1,4).map(([p,n])=>`<span class="card">${esc(p)}　${n}</span>`).join('')}</div><div class="card"><p class="mute">你的岗位足迹</p><b>${roles.map(([r,n])=>esc(r)+' '+n).join(' · ')}</b><p class="mute">今年第一次${esc(roles[roles.length-1][0])}：${md(m.first[roles[roles.length-1][0]])}</p></div>`));
+  const words=WORDS.map(w=>[w,titles.filter(t=>t.includes(w)).length]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);
+  if(words.length){
+    P.push(page(`${k('你的年度关键词')}<div class="huge">${words[0][0]}</div><p class="mute">你唱过的诗歌里，有 ${words[0][1]} 首歌名带着它</p><div class="card">「我要一心称谢耶和华；<br>我要传扬你一切奇妙的作为。」<p class="mute">诗篇 9:1（和合本）</p></div>`,'c'));
+    P.push(page(`${k('你唱过的歌名')}<h2>拼在一起，是这样的</h2><div class="wrap mid">${words.map(([w,n])=>`<span style="color:var(--red);font-size:${18+n/words[0][1]*34}px">${w}</span>`).join('')}</div><details class="card"><summary>你的年度歌单 · ${titles.length} 首（按唱的顺序）</summary>${[...new Set(m.list.map(s=>s.t))].map(t=>`<p>${esc(t)}</p>`).join('')}</details>`));
+  }
+  const full=m.days.length&&m.months.filter(Boolean).length>=Math.min(12,new Set(days.map(d=>d.k.slice(5,7))).size);
+  const seal=full?['常在之人','有记录的每个月，你都在场。']:roles.length>=3?['多面手',`你担任过 ${roles.length} 个岗位。`]:mates.length&&mates[0][1]>=10?['同心搭档',`你和${mates[0][0]}常常同台。`]:['忠心守望',`你的每一次服侍都算数。`];
+  P.push(page(`${k('你的年度印章')}<div class="stamp"><span>${YEAR}</span><b>${seal[0]}</b><span>${m.days.length} 个主日</span></div><p class="mute">${esc(seal[1])}<br>每个人的印章不同，不排名次。</p>`,'c'));
+  const all={}; days.forEach(d=>d.songs.forEach(t=>add(all,t))); const best=rank(all)[0];
+  const times=days.reduce((s,d)=>s+new Set(d.shifts.flatMap(here)).size,0);
+  P.push(page(`${k('我们这一年')}<h2>不只是你一个人</h2><div class="grid">${[[days.length,'个主日'],[everyone().length,'位同工'],[Object.keys(all).length,'首不同的诗歌'],[times,'人次服侍']].map(([n,l])=>`<div class="card"><b>${n}</b>${l}</div>`).join('')}</div>${best?`<div class="card"><p class="mute">全团唱得最多的一首</p><b>《${esc(best[0])}》</b><p class="mute">一起唱了 ${best[1]} 次</p></div>`:''}${NOTE}`));
+  P.push(page(`${k('同工写给你的话')}<div id="notes"><p class="mute">正在取小纸条…</p></div>`));
+  const others=everyone().filter(p=>p!==name);
+  P.push(page(`${k('写一句祝福')}<h2>想对谁说？</h2><div class="wrap">${others.map(p=>`<button class="chip" data-to="${esc(p)}">${esc(p)}</button>`).join('')}</div><textarea id="msg" maxlength="200" placeholder="写一句，或点下面现成的"></textarea><div class="wrap">${['谢谢你的陪伴','愿你新年平安喜乐','你的歌声很感动我'].map(t=>`<button class="chip" data-say="${t}">${t}</button>`).join('')}</div><label><input type="checkbox" id="anon"> 匿名</label><button id="send">贴到对方的回顾里</button>`));
+  P.push(page(`${k('抽一节新年经文')}<div class="card note" id="verse"><h2>点下面抽一节</h2></div><button id="draw">抽经文</button>`,'c'));
+  P.push(page(`${k('我的年度卡片')}<div id="share"><p class="mute">${YEAR} 敬拜回顾</p><h1>${esc(name)}</h1><p>${m.days.length} 个主日 · ${titles.length} 首诗歌 · ${mates.length} 位同工</p>${songs.length?`<p>年度诗歌《${esc(songs[0][0])}》</p>`:''}<p>年度印章 · ${seal[0]}</p><p class="mute">愿你来年继续歌唱</p>${NOTE}</div><button id="save">保存图片</button>`,'c'));
+  $('#app').innerHTML=P.join('');
+  $('#bar').innerHTML='<i></i>'; follow();
+  notes(name); wire(name);
+}
+async function notes(name){
+  const box=$('#notes');
+  const FIXED={from_name:'章文福',message:'愿我们继续同行，期待新的一年，依然能与你一同服侍、一同敬拜'};
+  const {data,error}=await db.rpc('my_year_notes',{p_year:YEAR,p_name:name,p_key:KEY_});
+  setTimeout(follow);
+  const list=[...(name===FIXED.from_name?[]:[FIXED]),...(error?[]:data)];
+  box.innerHTML=(list.length?`<h2>你收到 ${list.length} 张小纸条</h2>`+list.map(n=>`<div class="card note" style="margin-top:12px">${esc(n.message)}<small>— ${esc(n.from_name||'匿名同工')}</small></div>`).join(''):'<h2>还没有小纸条</h2><p class="mute">先给别人写一句吧</p>')+(error?'<p class="mute">同工祝福暂时读不到</p>':'');
+}
+// 不分页：每一帧按元素在屏幕里的位置更新动画，手指停在哪，画面就停在哪
+let queued=false;
+function tick(){
+  queued=false;
+  const H=innerHeight, y=scrollY, max=document.documentElement.scrollHeight-H;
+  const bar=$('#bar i'); if(bar) bar.style.transform=`scaleX(${max>0?Math.min(1,y/max):1})`;
+  document.querySelectorAll('.fx').forEach(el=>{
+    const at=el.offsetTop-y; // offsetTop 不受动画位移影响
+    el.style.setProperty('--p', Math.max(0,Math.min(1,(H*.98-at)/(H*.28))).toFixed(3));
+    el.style.setProperty('--d', ((at+el.offsetHeight/2-H/2)/H).toFixed(3));
+  });
+}
+function onMove(){ if(!queued){queued=true; requestAnimationFrame(tick)} }
+function follow(){
+  document.querySelectorAll('section > *, #notes > *, .grid > *').forEach(el=>{ if(!el.matches('#notes,.grid')) el.classList.add('fx') });
+  addEventListener('scroll',onMove,{passive:true}); addEventListener('resize',onMove); tick();
+}
+function wire(name){
+  let to='';
+  $('#app').onclick=async e=>{
+    const b=e.target.closest('button'); if(!b) return;
+    if(b.dataset.to){to=b.dataset.to; document.querySelectorAll('[data-to]').forEach(x=>x.classList.toggle('on',x===b))}
+    if(b.dataset.say) $('#msg').value+=b.dataset.say+'！';
+    if(b.id==='send'){
+      const message=$('#msg').value.trim(); if(!to||!message) return alert('先选一个人，再写一句话');
+      b.disabled=true;
+      const {error}=await db.from('year_blessings').insert({year:YEAR,to_name:to,from_name:$('#anon').checked?null:name,message});
+      b.disabled=false; if(error) return alert('没有发出去，请稍后再试'); $('#msg').value=''; alert('已贴到'+to+'的回顾里');
+    }
+    if(b.id==='draw'){const v=VERSES[Math.random()*VERSES.length|0]; $('#verse').innerHTML=`<p class="mute">${YEAR+1} · 给${esc(name)}</p><h2>「${v[0]}」</h2><p class="mute">${v[1]}（和合本）· 长按或截图保存</p>`}
+    if(b.id==='save'){const c=await html2canvas($('#share'),{scale:3,backgroundColor:'#FFFCF5'}); const a=document.createElement('a'); a.href=c.toDataURL('image/png'); a.download=YEAR+'年度回顾_'+name+'.png'; a.click()}
+  };
+}
+// ===== 台下弟兄姊妹的入口 =====
+const TEAM='敬拜团';
+function guest(){
+  const all={}; days.forEach(d=>d.songs.forEach(t=>add(all,t))); const best=rank(all)[0], titles=Object.keys(all);
+  const times=days.reduce((s,d)=>s+new Set(d.shifts.flatMap(here)).size,0);
+  const P=[];
+  P.push(page(`${k('台下的歌声')}<h2>你虽不在台上<br>你的歌声也在其中</h2><div class="grid">${[[days.length,'个主日'],[titles.length,'首诗歌'],[everyone().length,'位同工'],[times,'人次服侍']].map(([n,l])=>`<div class="card"><b>${n}</b>${l}</div>`).join('')}</div>${best?`<div class="card"><p class="mute">这一年大家唱得最多</p><h2>《${esc(best[0])}》</h2></div>`:''}${NOTE}<div class="card">普天下当向耶和华欢呼！<br>你们当乐意事奉耶和华，<br>当来向他歌唱！<p class="mute">诗篇 100:1-2（和合本）</p></div><p class="mute">向上滑动</p>`,'c'));
+  if(titles.length) P.push(page(`${k('给你的新年礼物')}<h2>抽一首诗歌<br>陪你走进 ${YEAR+1}</h2><div id="gift"><p class="mute">点下面抽一首</p></div><button id="pick">抽一首</button><button id="keep" class="chip" hidden>保存图片</button><a class="mute" href="${SONGLIB}">去诗歌库听一听</a>`,'c'));
+  P.push(page(`${k('给敬拜团的小纸条')}<h2>有没有一首歌<br>曾经安慰过你？</h2><div id="wall"><p class="mute">正在取小纸条…</p></div><textarea id="word" maxlength="200" placeholder="写一句给敬拜团……"></textarea><div class="wrap">${['谢谢你们的摆上','愿神纪念你们的服侍'].map(t=>`<button class="chip" data-say="${t}">${t}</button>`).join('')}</div><input id="who" maxlength="30" placeholder="你的名字（不填就是匿名）"><button id="post">贴到敬拜团的墙上</button><p class="mute">打开这个网页的人都能看到这面墙</p>`,'c'));
+  P.push(page(`${k('下一年的邀请')}<h2>十字架上的下一张<br>可以是你</h2><div class="slots">${[0,1,2,3,4,5].map(i=>i===4?'<i class="empty">＋</i>':'<i></i>').join('')}</div><h2>你想在哪里服侍？</h2><div class="wrap mid">${['唱歌','乐器','音控','投影字幕','摄影','祷告守望'].map(t=>`<button class="chip" data-role="${t}" aria-pressed="false">${t}</button>`).join('')}</div><input id="join" maxlength="30" placeholder="你的名字"><button id="tell">告诉我们</button><p class="mute">名单只有同工看得到<br>不用现在就很会，愿意就可以来聊聊</p>`,'c'));
+  $('#app').innerHTML=P.join('');
+  $('#bar').innerHTML='<i></i>'; follow(); wall(); guestWire(titles,all);
+}
+async function wall(){
+  const {data,error}=await db.from('year_blessings').select('from_name,message').eq('year',YEAR).eq('to_name',TEAM).order('created_at');
+  const box=$('#wall'); if(!box) return;
+  box.innerHTML=error?'<p class="mute">留言墙暂时打不开</p>':data.length?data.map(n=>`<div class="card note" style="margin-bottom:12px;text-align:left">${esc(n.message)}<small>— ${esc(n.from_name||'匿名')}</small></div>`).join(''):'<p class="mute">还没有小纸条，来写第一张</p>';
+  setTimeout(follow);
+}
+function guestWire(titles,all){
+  $('#app').onclick=async e=>{
+    const b=e.target.closest('button'); if(!b) return;
+    if(b.dataset.say) $('#word').value+=b.dataset.say+'！';
+    if(b.dataset.role) b.setAttribute('aria-pressed',b.classList.toggle('on'));
+    if(b.id==='pick'){
+      const t=titles[Math.random()*titles.length|0], v=VERSES[Math.random()*VERSES.length|0];
+      $('#gift').innerHTML=`<p class="mute">${YEAR+1} · 你的诗歌</p><h2>《${esc(t)}》</h2><p class="mute">这一年我们一起唱过 ${all[t]} 次</p><hr><p>${v[0]}</p><p class="mute">${v[1]}（和合本）</p>`;
+      $('#keep').hidden=false; b.textContent='换一首';
+    }
+    if(b.id==='keep'){const c=await html2canvas($('#gift'),{scale:3,backgroundColor:'#FFFCF5'}); const a=document.createElement('a'); a.href=c.toDataURL('image/png'); a.download=(YEAR+1)+'我的诗歌.png'; a.click()}
+    if(b.id==='post'){
+      const message=$('#word').value.trim(); if(!message) return alert('先写一句话');
+      b.disabled=true;
+      const {error}=await db.from('year_blessings').insert({year:YEAR,to_name:TEAM,from_name:$('#who').value.trim()||null,message});
+      b.disabled=false; if(error) return alert('没有发出去，请稍后再试'); $('#word').value=''; wall();
+    }
+    if(b.id==='tell'){
+      const name=$('#join').value.trim(), roles=[...document.querySelectorAll('[data-role].on')].map(x=>x.dataset.role);
+      if(!name||!roles.length) return alert('请选一个想服侍的地方，再写上名字');
+      b.disabled=true;
+      const {error}=await db.from('year_signups').insert({year:YEAR,name,roles:roles.join('、')});
+      if(error){b.disabled=false; return alert('没有发出去，请稍后再试，或主日直接告诉我们')}
+      b.textContent='收到了，我们会找你聊聊';
+    }
+  };
+}
+const fail=e=>{console.error(e); $('#app').innerHTML=page('<h2>暂时读不到排班数据</h2><p class="mute">请检查网络后刷新</p>','c')};
+const ready=load();
+ready.then(async()=>{
+  const q=new URLSearchParams(location.search), name=q.get('name');
+  KEY_=q.get('key')||'';
+  if(q.has('guest')||!name) return guest();
+  const {data,error}=await db.rpc('check_year_key',{p_name:name,p_key:KEY_});
+  if(error) throw error;
+  if(data===true) return render(name);
+  guest(); $('#app').insertAdjacentHTML('afterbegin','<p class="mute" style="max-width:460px;margin:0 auto;padding:40px 26px 0;text-align:center">这个专属链接不完整或不正确，请点邮件里的完整链接</p>');
+}).catch(fail);
+</script></body></html>
