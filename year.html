@@ -150,6 +150,18 @@ textarea{border:1px solid #E0CFAF;background:repeating-linear-gradient(var(--car
 .in .cross .slot.filled{background:var(--red);color:#fff;font-size:13px;animation:tile .1s forwards,join .9s cubic-bezier(.2,1.6,.4,1)}@keyframes join{from{scale:3.5;rotate:-30deg}}.cross.done i:not(.slot){filter:brightness(1.18)}
 .ask{margin-top:8px;font-size:21px}.roles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%}#app .roles button{border-radius:14px;padding:8px 4px;transition:scale .2s,background .2s}.roles em{display:block;font-style:normal;font-size:22px}#app .roles button:last-child{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:8px}#app .roles button.on{scale:1.03;background:var(--red);color:#fff}
 @media (prefers-reduced-motion:reduce){.wave b,.seats i,.up,#gift .seal,.deck *{animation:none!important}.seats .you{scale:1.45!important}.pin,.cross i{opacity:1!important;scale:1!important;animation:none!important}}
+/* 邀请函 */
+#invite{width:100%;padding:30px 4px 4px}
+.post{position:relative;background:var(--card);border-radius:18px;border:2px dashed #D9A86A;box-shadow:0 0 0 7px var(--card),0 10px 24px #5a3c1e2e;padding:44px 16px 18px;margin:0 4px;line-height:1.6}
+.post h2{font-size:25px}.post .love{font-size:16px;margin-top:8px}.post em{font-style:normal;font-weight:900;font-size:1.35em;color:var(--red);padding:0 2px;border-bottom:6px solid #F3C677aa;line-height:1}
+.post hr{border:0;border-top:1px dashed #D9C6A4;margin:14px 0}.post .cn{display:block;font-size:19px}.post .ptname{display:block;font-size:13px;color:var(--red)}
+.post .when{margin:12px 0 8px;padding:8px;border-radius:12px;background:#FBEBD0;font-weight:700;font-size:17px}.post .when small{display:block;font-weight:400;font-size:12px;color:var(--mute)}.post .where{font-size:12.5px;color:var(--mute)}
+.stampx{position:absolute;top:-28px;left:50%;margin-left:-46px;width:92px;height:56px;background:var(--card);border:2px solid var(--red);border-radius:10px;color:var(--red);font-size:30px;display:flex;align-items:center;justify-content:center;rotate:-4deg}
+.in #invite{animation:invite .8s .2s both cubic-bezier(.2,1.3,.4,1)}@keyframes invite{from{opacity:0;translate:0 50px}}.in .stampx{animation:stampin .6s 1s both}@keyframes stampin{from{opacity:0;scale:2.4;rotate:-22deg}}
+.come{font-size:14px;line-height:1.9}.come small{display:block;font-size:12px;color:var(--mute)}
+.go{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}.go a,.go button{font-size:14px;padding:12px 20px}#app .go .line2{background:var(--card);color:var(--red);border:1.5px solid var(--red);box-shadow:none}
+.hola{font-style:italic;color:var(--mute);font-size:14px}
+@media (prefers-reduced-motion:reduce){.in #invite,.in .stampx{animation:none}}
 </style></head><body><audio id="bgm" src="music.mp3" loop preload="metadata"></audio><button id="note" type="button" aria-label="播放背景音乐" aria-pressed="false">♪</button>
 <script>
 (()=>{
@@ -396,6 +408,8 @@ function guest(){
   const cross=cells.map(([r,c],i)=>`<i style="grid-area:${r+1}/${c+1};--dl:${(i*.05).toFixed(2)}s"${r===8&&c===3?' class="slot" id="slot"':''}>${r===8&&c===3?'你':`<img src="photos/${i+1}.jpg" alt="" onerror="this.remove()">`}</i>`).join('');
   const ROLE=[['唱歌','🎤'],['乐器','🎸'],['音控','🎚️'],['投影字幕','🖥️'],['摄影','📷'],['祷告守望','🙏'],['其他服侍','🤝']];
   P.push(page(`${k('下一年的邀请')}<h2>十字架上的下一张<br>可以是你</h2><div class="cross">${cross}</div><h2 class="ask">你想在哪里服侍？</h2><div class="roles">${ROLE.map(([t,e])=>`<button class="chip" data-role="${t}" aria-pressed="false"><em>${e}</em>${t}</button>`).join('')}</div><input id="join" maxlength="30" placeholder="你的名字"><button id="tell">告诉我们</button><p class="mute">名单只有同工看得到<br>不用现在就很会，愿意就可以来聊聊</p>`,'c'));
+  // 最后一页：邀请新朋友
+  P.push(page(`${k('诚挚邀请')}<div id="invite"><div class="post"><div class="stampx" aria-hidden="true">✝</div><h2>无论你信或不信<br>都欢迎你来</h2><p class="love">一起感受<em>恩典</em>，感受<em>爱</em></p><hr><b class="cn">巴西华人基督教会</b><i class="ptname" lang="pt-BR">Igreja Cristã dos Chineses no Brasil</i><p class="when">主日聚会 · 下午 2:00<small lang="pt-BR">Domingo às 14h</small></p><p class="where" lang="pt-BR">R. Cel. Morais, 597 - Canindé<br>São Paulo - SP, 03029-000</p></div></div><p class="come">「凡劳苦担重担的人可以到我这里来，<br>我就使你们得安息。」<small>马太福音 11:28（和合本）</small></p><div class="go"><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('R. Cel. Morais, 597 - Canindé, São Paulo - SP, 03029-000')}">📍 导航过去</a><button id="saveinv" class="line2">保存邀请函</button></div><p class="hola" lang="pt-BR">Você é bem-vindo!</p>`,'c'));
   $('#app').innerHTML=P.join('');
   $('#bar').innerHTML='<i></i>'; follow(); enhance(); wall(); guestWire(titles,all);
 }
@@ -421,6 +435,9 @@ function guestWire(titles,all){
       $('#keep').hidden=false; b.textContent='换一首'; drawing=false; burst(deck);
     }
     if(b.id==='keep'){const c=await html2canvas($('#gift'),{scale:3,backgroundColor:'#FFFCF5'}); const a=document.createElement('a'); a.href=c.toDataURL('image/png'); a.download=(YEAR+1)+'我的诗歌.png'; a.click()}
+    if(b.id==='saveinv'){
+      const c=await html2canvas($('#invite'),{scale:3,backgroundColor:'#F4EAD7',onclone:d=>d.querySelectorAll('#invite,#invite *').forEach(x=>{x.style.animation='none';x.style.opacity='1';if(x.id==='invite')x.style.transform='none'})});
+      const a=document.createElement('a'); a.href=c.toDataURL('image/png'); a.download='巴西华人基督教会_邀请函.png'; a.click()}
     if(b.id==='post'){
       const message=$('#word').value.trim(); if(!message) return alert('先写一句话');
       b.disabled=true;
