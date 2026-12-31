@@ -62,7 +62,29 @@ button[hidden]{display:none}button:disabled{cursor:default}
 .lcross i{background:var(--red);border-radius:4px;animation:lit 1.2s ease-in-out infinite alternate}
 .lcross i:nth-child(1){grid-area:1/2}.lcross i:nth-child(2){grid-area:2/1;animation-delay:.2s}.lcross i:nth-child(3){grid-area:2/2;animation-delay:.3s}.lcross i:nth-child(4){grid-area:2/3;animation-delay:.4s}.lcross i:nth-child(5){grid-area:3/2;animation-delay:.5s}.lcross i:nth-child(6){grid-area:4/2;animation-delay:.6s}
 @keyframes lit{from{opacity:.2;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
-</style></head><body><div id="intro"><div class="stage"><div class="k2">敬拜赞美 · 2026</div><h2>这一年，我们一同敬拜</h2><div class="glow"></div><button class="gap" aria-label="进入我的回顾" disabled>我的<br>回顾</button><div class="foot">点亮右下角这一格<small>缺的这一块，是你</small></div></div><div class="loading" role="status"><div class="lcross"><i></i><i></i><i></i><i></i><i></i><i></i></div><p>正在翻开相册… <b>0%</b></p></div><button class="skip">跳过</button></div>
+.brand{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;font-size:16px;letter-spacing:.12em;color:var(--ink)}
+.brand img{height:34px;width:auto;max-width:90px;object-fit:contain}
+#intro .brand{left:0;top:16px;width:100%;height:36px;z-index:2}
+#note{position:fixed;z-index:30;right:12px;top:calc(20px + env(safe-area-inset-top,0px));width:36px;height:36px;padding:0;font-size:18px;line-height:1;background:var(--card);color:var(--red);border:1.5px solid var(--red)}
+#note.on{background:var(--red);color:#fff}
+</style></head><body><audio id="bgm" src="music.mp3" loop preload="metadata"></audio><button id="note" type="button" aria-label="播放背景音乐" aria-pressed="false">♪</button>
+<script>
+(()=>{
+const a=document.getElementById('bgm'), b=document.getElementById('note'); let off=false;
+a.volume=.5;
+a.onerror=()=>b.remove();
+const show=()=>{const on=!a.paused; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); b.setAttribute('aria-label',on?'暂停背景音乐':'播放背景音乐')};
+a.onplay=a.onpause=show;
+// 手机浏览器不允许自动播放，第一次点屏幕时开始
+const first=e=>{ if(off||e.target===b) return; a.play().then(()=>removeEventListener('click',first,true)).catch(()=>{}) };
+addEventListener('click',first,true);
+b.onclick=()=>{ if(a.paused){off=false; a.play().catch(()=>{})} else {off=true; a.pause()} };
+// 切到别的应用时暂停，回来再接着放
+let resume=false;
+document.addEventListener('visibilitychange',()=>{ if(document.hidden){resume=!a.paused; a.pause()} else if(resume) a.play().catch(()=>{}) });
+})();
+</script>
+<div id="intro"><div class="stage"><div class="brand"><img src="logo.png" alt="" onerror="this.remove()"><span>巴西华人基督教会</span></div><div class="k2">敬拜赞美 · 2026</div><h2>这一年，我们一同敬拜</h2><div class="glow"></div><button class="gap" aria-label="进入我的回顾" disabled>我的<br>回顾</button><div class="foot">点亮右下角这一格<small>缺的这一块，是你</small></div></div><div class="loading" role="status"><div class="lcross"><i></i><i></i><i></i><i></i><i></i><i></i></div><p>正在翻开相册… <b>0%</b></p></div><button class="skip">跳过</button></div>
 <div id="bar"></div><main id="app"><section class="c"><p>正在翻开手账…</p></section></main>
 <script>
 // ===== 开场动画：照片汇聚成十字架，右下角那一格进入个人回顾 =====
@@ -180,7 +202,7 @@ const k=t=>`<div class="k">${t}</div>`;
 function render(name){
   const m=stats(name), roles=rank(m.roles), songs=rank(m.songs), mates=rank(m.mates), titles=Object.keys(m.songs), P=[];
   if(!m.days.length){ $('#app').innerHTML=page(`<h2>没有找到「${esc(name)}」${YEAR} 年的服侍记录</h2><a class="btn" href="?guest">进来看看</a>`,'c'); return; }
-  P.push(page(`${k('敬拜赞美 · 年度回顾')}<div class="huge">${YEAR}</div><h1>${esc(name)}的<br>这一年</h1><p class="mute">每一次开口，都蒙记念<br>向上滑动</p>`,'c'));
+  P.push(page(`<div class="brand"><img src="logo.png" alt="" onerror="this.remove()"><span>巴西华人基督教会</span></div>${k('敬拜赞美 · 年度回顾')}<div class="huge">${YEAR}</div><h1>${esc(name)}的<br>这一年</h1><p class="mute">每一次开口，都蒙记念<br>向上滑动</p>`,'c'));
   const max=Math.max(...m.months);
   P.push(page(`${k('这一年')}<h2>你站在敬拜台上</h2><div class="huge">${m.days.length}</div><h2>个主日${titles.length?`，和大家唱了 ${titles.length} 首诗歌`:''}</h2><div class="months">${m.months.map((n,i)=>i<5?'':`<div><i style="height:${n/max*80}px"></i>${i+1}月</div>`).join('')}</div>${NOTE}`));
   if(songs.length){
@@ -256,7 +278,7 @@ function guest(){
   const all={}; days.forEach(d=>d.songs.forEach(t=>add(all,t))); const best=rank(all)[0], titles=Object.keys(all);
   const times=days.reduce((s,d)=>s+new Set(d.shifts.flatMap(here)).size,0);
   const P=[];
-  P.push(page(`${k('台下的歌声')}<h2>你虽不在台上<br>你的歌声也在其中</h2><div class="grid">${[[days.length,'个主日'],[titles.length,'首诗歌'],[everyone().length,'位同工'],[times,'人次服侍']].map(([n,l])=>`<div class="card"><b>${n}</b>${l}</div>`).join('')}</div>${best?`<div class="card"><p class="mute">这一年大家唱得最多</p><h2>《${esc(best[0])}》</h2></div>`:''}${NOTE}<div class="card">普天下当向耶和华欢呼！<br>你们当乐意事奉耶和华，<br>当来向他歌唱！<p class="mute">诗篇 100:1-2（和合本）</p></div><p class="mute">向上滑动</p>`,'c'));
+  P.push(page(`<div class="brand"><img src="logo.png" alt="" onerror="this.remove()"><span>巴西华人基督教会</span></div>${k('台下的歌声')}<h2>你虽不在台上<br>你的歌声也在其中</h2><div class="grid">${[[days.length,'个主日'],[titles.length,'首诗歌'],[everyone().length,'位同工'],[times,'人次服侍']].map(([n,l])=>`<div class="card"><b>${n}</b>${l}</div>`).join('')}</div>${best?`<div class="card"><p class="mute">这一年大家唱得最多</p><h2>《${esc(best[0])}》</h2></div>`:''}${NOTE}<div class="card">普天下当向耶和华欢呼！<br>你们当乐意事奉耶和华，<br>当来向他歌唱！<p class="mute">诗篇 100:1-2（和合本）</p></div><p class="mute">向上滑动</p>`,'c'));
   if(titles.length) P.push(page(`${k('给你的新年礼物')}<h2>抽一首诗歌<br>陪你走进 ${YEAR+1}</h2><div id="gift"><p class="mute">点下面抽一首</p></div><button id="pick">抽一首</button><button id="keep" class="chip" hidden>保存图片</button><a class="mute" href="${SONGLIB}">去诗歌库听一听</a>`,'c'));
   P.push(page(`${k('给敬拜团的小纸条')}<h2>有没有一首歌<br>曾经安慰过你？</h2><div id="wall"><p class="mute">正在取小纸条…</p></div><textarea id="word" maxlength="200" placeholder="写一句给敬拜团……"></textarea><div class="wrap">${['谢谢你们的摆上','愿神纪念你们的服侍'].map(t=>`<button class="chip" data-say="${t}">${t}</button>`).join('')}</div><input id="who" maxlength="30" placeholder="你的名字（不填就是匿名）"><button id="post">贴到敬拜团的墙上</button><p class="mute">打开这个网页的人都能看到这面墙</p>`,'c'));
   P.push(page(`${k('下一年的邀请')}<h2>十字架上的下一张<br>可以是你</h2><div class="slots">${[0,1,2,3,4,5].map(i=>i===4?'<i class="empty">＋</i>':'<i></i>').join('')}</div><h2>你想在哪里服侍？</h2><div class="wrap mid">${['唱歌','乐器','音控','投影字幕','摄影','祷告守望'].map(t=>`<button class="chip" data-role="${t}" aria-pressed="false">${t}</button>`).join('')}</div><input id="join" maxlength="30" placeholder="你的名字"><button id="tell">告诉我们</button><p class="mute">名单只有同工看得到<br>不用现在就很会，愿意就可以来聊聊</p>`,'c'));
